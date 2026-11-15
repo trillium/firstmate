@@ -358,7 +358,7 @@ cpu_count() {
 # lands in `unclassified` and stays serial until someone proves it.
 family_for_basename() {
   case "$1" in
-    fm-account-fingerprint.test.sh|\
+    fm-account-fingerprint.test.sh|fm-fleet-readiness.test.sh|\
     fm-arm-pretool-check.test.sh|fm-ask-user-authority.test.sh|\
     fm-bearings-board.test.sh|\
     fm-brief.test.sh|fm-dod-lib.test.sh|fm-merge-local.test.sh|fm-vendor-auth-probe.test.sh|\
@@ -897,6 +897,7 @@ tests/fm-fleet-ledger.test.sh 23871
 tests/fm-fleet-snapshot-contribution-input.test.sh 371
 tests/fm-fleet-snapshot-view.test.sh 32405
 tests/fm-fleet-sync.test.sh 44834
+tests/fm-fleet-readiness.test.sh 2500
 tests/fm-forge-detect.test.sh 252
 tests/fm-fork-free-helpers.test.sh 918
 tests/fm-gate-refuse.test.sh 13526
@@ -1824,6 +1825,9 @@ families_for_changed_path() {
       ;;
     bin/fm-account-fingerprint.sh)
       printf '%s\n' "__script__:fm-account-fingerprint.test.sh"
+      ;;
+    bin/fm-fleet-readiness.sh)
+      printf '%s\n' "__script__:fm-fleet-readiness.test.sh"
       ;;
     bin/fm-claude-account-quota.sh)
       printf '%s\n' "__script__:fm-claude-account-quota.test.sh"
