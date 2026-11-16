@@ -100,9 +100,12 @@ FM_BACKEND_CONFIG_DIR="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 # codex-app remains deliberately absent; see docs/codex-app-backend.md.
 # cloud is a record-only backend for bin/fm-cloud.sh runs: a Claude Code cloud
 # session has no local endpoint, so it is known but never spawn-capable.
+# pull is the same kind of record-only backend for bin/fm-pull.sh tasks: the work
+# sits in a queue store until one of the captain's machines claims it, so there is
+# no local endpoint to spawn into.
 # hc is EXPERIMENTAL and spawn-capable, session-provider-only like tmux
 # (docs/hc-backend.md).
-FM_BACKEND_KNOWN="tmux herdr zellij orca cmux paseo rex t3code tern cloud hc"
+FM_BACKEND_KNOWN="tmux herdr zellij orca cmux paseo rex t3code tern cloud pull hc"
 FM_BACKEND_SPAWN="tmux herdr zellij orca cmux paseo rex t3code tern hc"
 
 # fm_backend_list_contains: whitespace-delimited membership without relying on
@@ -551,6 +554,7 @@ fm_backend_required_tools() {  # <backend>
     orca)   printf '%s' 'orca' ;;
     t3code) printf '%s' 'node treehouse' ;;
     cloud)  printf '%s' 'claude git' ;;
+    pull)   printf '%s' 'git' ;;
     *) return 1 ;;
   esac
 }
@@ -758,11 +762,13 @@ fm_backend_validate_task_endpoint() {  # <meta-file> <task-id>
     echo "REFUSED: task endpoint identity has an invalid task id; preserving task state." >&2
     return 1
   esac
-  # A cloud run (bin/fm-cloud.sh) has no pane, window, or worktree to validate.
-  if [ "$(fm_backend_meta_exact_value "$meta" backend 2>/dev/null || true)" = cloud ]; then
-    FM_BACKEND_VALIDATED_BACKEND=cloud
-    return 0
-  fi
+  # A cloud run (bin/fm-cloud.sh) or pull task (bin/fm-pull.sh) has no pane, window, or worktree to validate.
+  case "$(fm_backend_meta_exact_value "$meta" backend 2>/dev/null || true)" in
+    cloud | pull)
+      FM_BACKEND_VALIDATED_BACKEND=$(fm_backend_meta_exact_value "$meta" backend)
+      return 0
+      ;;
+  esac
   window=$(fm_backend_meta_exact_value "$meta" window) || {
     echo "REFUSED: task $id has a missing, empty, or ambiguous window endpoint; preserving task state." >&2
     return 1
@@ -1670,7 +1676,7 @@ fm_backend_target_exists() {  # <backend> <target> [expected-label]
 fm_backend_agent_state() {  # <backend> <target>
   local backend=$1 target=$2
   # A cloud run keeps no local agent, so its endpoint is authoritatively absent.
-  [ "$backend" != cloud ] || { printf 'missing'; return 0; }
+  case "$backend" in cloud | pull) printf 'missing'; return 0 ;; esac
   fm_backend_source "$backend" || { printf 'unverified'; return 0; }
   case "$backend" in
     tmux) fm_backend_tmux_agent_state "$target" ;;

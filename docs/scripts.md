@@ -17,6 +17,11 @@ The shared no-mistakes gate lifecycle boundary is summarized in [architecture.md
 | `fm-fleet-snapshot.sh`   | Print structured fleet snapshot JSON and refresh only its parent-side remote-ledger cache (schema `fm-fleet-snapshot.v1`) |
 | `fm-home-summary-refresh.sh` | Atomically publish this home's structured summary ledger                         |
 | `fm-cloud.sh`            | Launch Claude Code cloud runs as dispatched tasks, check, land, and retire them ([guide](cloud-runs.md)) |
+| `fm-pull.sh`             | Queue a task for the captain's own machines to pull, track it as a `backend=pull` record, check, land, and retire it |
+| `fm-pull-store-lib.sh`   | Shared pull-queue store interface and portable task-document schema; its header owns both |
+| `fm-pull-brief.sh`       | Render the portable, machine-independent brief for a pull-queue task |
+| `fm-pull-worker.sh`      | The loop a machine runs to claim a queued task with a lease, run headless claude, push the branch, open the PR, and report |
+| `fm-pull-sweep.sh`       | Requeue pull-queue tasks whose lease expired, bound retries, and let `fm-reap.sh` clear finished records |
 | `fm-fleet-ledger.sh`     | Append the opt-in fleet activity ledger's records ([contract](fleet-ledger.md))      |
 | `fm-fleet-view.sh`       | Render the fleet snapshot as a human Markdown view, including per-agent host, harness, model, inference source, and quota headroom |
 | `fm-bearings-snapshot.sh` | Project the bounded remote-ledger fleet snapshot to compact TOON; `--include-prs` adds live GitHub enrichment |

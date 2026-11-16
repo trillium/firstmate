@@ -87,6 +87,11 @@
 # Classes are tested in the order listed, after SKIP, so ALIVE outranks every
 # other reading and a reassigned slot (GHOST) is never read as this task's
 # dirty worktree.
+# A backend=cloud or backend=pull record has no endpoint, worktree, or slot, so
+# none of that evidence applies: a merged PR is LANDED, a closed one PR-CLOSED, a
+# pull task whose last status verb is failed is FAILED, and anything else is
+# ALIVE. An expired pull lease is never read as a dead endpoint; bin/fm-pull-sweep.sh
+# requeues it in the store.
 #
 # Invariants: no action ever passes --force; nothing here touches a worktree,
 # slot, pane, or PR directly - every mutation goes through fm-teardown.sh,
@@ -463,6 +468,21 @@ set_class() {  # <class> <text> [<action>]
 # classify_record <id>: sets CLASS, TEXT, ACTION from the evidence globals.
 classify_record() {
   local id=$1 rc
+  # A pull-queue task keeps no local endpoint or worktree either: the queue store
+  # holds the work, so only its PR (or a recorded failure) says it is done. An
+  # expired lease is the sweeper's to requeue (bin/fm-pull-sweep.sh), never a
+  # dead endpoint to relaunch here.
+  if [ "$E_BACKEND" = pull ]; then
+    case "$E_PR_STATE" in
+      MERGED) set_class LANDED "pull task's PR merged -> fm-teardown.sh $id" teardown; return 0 ;;
+      CLOSED) set_class PR-CLOSED "PR $E_PR_URL closed without merging; reported only"; return 0 ;;
+    esac
+    case "$E_VERB" in
+      failed) set_class FAILED "pull task failed: $(status_line_note "$E_STATUS"); reported only" ;;
+      *) set_class ALIVE "pull task in the queue or on a machine (PR ${E_PR_STATE:-none}); nothing to reap" ;;
+    esac
+    return 0
+  fi
   # A cloud run keeps no local endpoint or worktree: only its PR says it is done.
   if [ "$E_BACKEND" = cloud ]; then
     case "$E_PR_STATE" in

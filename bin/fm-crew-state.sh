@@ -328,9 +328,12 @@ REMOTE_HOST=$(meta_value remote_host)
 # remote secondmate's recorded worktree is a path on ITS host, so the local
 # probe proves nothing for it - the remote arm below reads the true source.
 CLOUD_RUN=
-if [ "$(meta_value backend)" = cloud ]; then
-  CLOUD_RUN=$(meta_value cloud_run)
-fi
+# A pull-queue task (bin/fm-pull.sh) is the same shape: no pane or worktree here,
+# the queue store holds the work, so its record id plays the run id.
+case "$(meta_value backend)" in
+  cloud) CLOUD_RUN=$(meta_value cloud_run) ;;
+  pull) CLOUD_RUN=$(meta_value pull_task) ;;
+esac
 if [ -z "$CLOUD_RUN" ] && [ -z "$REMOTE_HOST" ] && { [ -z "$WT" ] || [ ! -d "$WT" ]; }; then
   emit unknown none "worktree gone (torn down?)"
 fi
@@ -374,6 +377,7 @@ LOG_VERB=$(status_line_verb "$LOG_LINE")
 # --- cloud run: no pane or worktree, the run record and the status log are the source ---
 if [ -n "$CLOUD_RUN" ]; then
   CLOUD_DETAIL="cloud run $CLOUD_RUN, session $(meta_value cloud_url)"
+  [ "$(meta_value backend)" != pull ] || CLOUD_DETAIL="pull task $CLOUD_RUN, repo $(meta_value pull_repo)"
   [ -z "$(meta_value pr)" ] || CLOUD_DETAIL="$CLOUD_DETAIL${SEP}PR $(meta_value pr)"
   if [ -n "$LOG_VERB" ] && [ "$LOG_VERB" != working ]; then
     CLOUD_STATE=$(map_log_state "$LOG_LINE")

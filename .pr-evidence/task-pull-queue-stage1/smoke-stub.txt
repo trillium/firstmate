@@ -1,0 +1,36 @@
+agent mode: stub
+--- worker output (the agent's own output stays in its private log) ---
+fm-pull-worker: q1 claimed by smoke-machine (lease 120s)
+fm-pull-worker: q1 agent starting on fm/smoke-1
+fm-pull-worker: q1 pushed fm/smoke-1 (1298ff723cfe620e015f1ba73e08048c8374da70)
+fm-pull-worker: q1 done: pr=https://pr.invalid/demo/pull/1 branch=fm/smoke-1 head=1298ff723cfe620e015f1ba73e08048c8374da70
+fork head: 1298ff723cfe620e015f1ba73e08048c8374da70
+--- pushed commit ---
+1298ff723cfe620e015f1ba73e08048c8374da70
+fmtest <fmtest@example.invalid>
+Add hello.txt
+
+--- files on the branch ---
+README.md
+hello.txt
+--- store record ---
+id=q1
+attempts=1
+status=done
+holder=
+lease_expires=
+heartbeat_at=
+result=pr=https://pr.invalid/demo/pull/1 branch=fm/smoke-1 head=1298ff723cfe620e015f1ba73e08048c8374da70
+--
+--- firstmate status log ---
+working [at=1794864445]: queued for a machine to pull as q1 (repo demo)
+--- queued task document header ---
+schema=fm-pull-task/1
+task=smoke-1
+kind=ship
+repo=demo
+base=main
+branch=fm/smoke-1
+delivery=pr
+title=Add hello.txt
+

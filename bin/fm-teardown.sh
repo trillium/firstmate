@@ -650,6 +650,16 @@ if [ -f "$META" ] && [ ! -L "$META" ] && [ "$(fm_meta_get "$META" backend)" = cl
   FM_HOME=$FM_HOME FM_STATE_OVERRIDE=$STATE FM_DATA_OVERRIDE=$DATA FM_CONFIG_OVERRIDE=$CONFIG \
     exec "$SCRIPT_DIR/fm-cloud.sh" teardown "$ID" ${FORCE:+"$FORCE"}
 fi
+# A pull-queue task is the same shape: the queue store holds the work, so
+# bin/fm-pull.sh owns its landed-work gate and record retirement.
+if [ -f "$META" ] && [ ! -L "$META" ] && [ "$(fm_meta_get "$META" backend)" = pull ]; then
+  if [ "$RECORD_ONLY" = 1 ]; then
+    echo "error: invalid teardown request: --record-only does not apply to a pull task" >&2
+    exit 2
+  fi
+  FM_HOME=$FM_HOME FM_STATE_OVERRIDE=$STATE FM_DATA_OVERRIDE=$DATA FM_CONFIG_OVERRIDE=$CONFIG \
+    exec "$SCRIPT_DIR/fm-pull.sh" teardown "$ID" ${FORCE:+"$FORCE"}
+fi
 TREEHOUSE_PROJECT_LOCK=
 TREEHOUSE_PROJECT_LOCK_HELD=0
 TREEHOUSE_SLOT_LOCK_REQUIRED=0

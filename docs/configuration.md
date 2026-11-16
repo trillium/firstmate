@@ -663,6 +663,7 @@ Task meta records `backend=` only for a non-default backend; an absent `backend=
 
 - A fresh ship or scout task on a host with Xcode records `sim_baseline=`; see [idle iOS simulators](#idle-ios-simulators-configsim-idle-hours).
 - A cloud run additionally records `cloud_run=`, `cloud_session=`, and `cloud_url=` and has no `window=` or worktree; see [Cloud runs](#cloud-runs-configcloud-credit--configcloud-timeout).
+- A pull-queue task additionally records `pull_task=`, `pull_repo=`, and `pull_queued_at=` and has no `window=` or worktree; see [Pull queue](#pull-queue-configpull-repos--configpull-timeout).
 
 ### Task selectors
 
@@ -3574,6 +3575,22 @@ It defaults to 240, and `FM_CLOUD_TIMEOUT_MINUTES` overrides the default when th
 A value that is not a whole number falls back to the default.
 
 Both files are local, gitignored, and inherited by no secondmate.
+
+## Pull queue (config/pull-repos / config/pull-timeout)
+
+The pull queue lets the captain's own machines claim firstmate tasks from a queue store instead of receiving them by SSH push.
+`bin/fm-pull.sh enqueue` queues a task and records it with `backend=pull`; a worker on each machine (`bin/fm-pull-worker.sh`) claims it with a lease, runs headless claude on that machine's own login, pushes the branch, opens the pull request, and reports through the store; `bin/fm-pull-sweep.sh` requeues expired leases.
+Like a cloud run it is a record-only backend, not a runtime backend: it has no window or worktree, so `config/backend` and `FM_BACKEND` never select it.
+`bin/fm-pull-store-lib.sh` owns the store interface and the portable task schema, which carries no account, token, model pin, or local path.
+
+`config/pull-repos` belongs to each machine that runs a worker, not to the queueing home.
+Each non-comment line maps a logical repository name to that machine's own clone URL, `<logical-name> <clone-url>`, so a queued task names only the logical repository.
+A worker skips, unclaimed, any task whose repository it has no line for.
+
+`config/pull-timeout` is the minutes a queued task may sit with no machine claiming it before `bin/fm-pull.sh check` wakes firstmate once.
+It defaults to 240, and `FM_PULL_TIMEOUT_MINUTES` overrides the default when the file is absent.
+A value that is not a whole number falls back to the default.
+The worker's and sweeper's `FM_PULL_*` environment variables are listed in the headers of `bin/fm-pull-worker.sh` and `bin/fm-pull-sweep.sh`.
 
 ## Environment variables
 
