@@ -99,6 +99,18 @@ case "${1:-}" in
           ;;
         *'encode launch-brief'* | *'Firstmate operational input waiting: read'*)
           cat "$D/becomes" > "$D/command"
+          # An opencode worker that starts its brief turn reports it through the
+          # busy-state plugin the spawn wrote; replay that report with the
+          # plugin's own recorded command (what a resumed session needs).
+          if [ -n "${FM_FAKE_OPENCODE_TURN_STARTS:-}" ]; then
+            plugin=$(cat "$D/cwd")/.opencode/plugins/fm-busy-state.js
+            bin=$(sed -n 's/.*execFile("\([^"]*fm-busy-event\.sh\)".*/\1/p' "$plugin" | head -1)
+            st=$(sed -n 's/.*"apply", "\([^"]*\)", "\([^"]*\)", state,.*/\1/p' "$plugin" | head -1)
+            tid=$(sed -n 's/.*"apply", "\([^"]*\)", "\([^"]*\)", state,.*/\2/p' "$plugin" | head -1)
+            gen=$(sed -n 's/.*"--gen", "\([^"]*\)".*/\1/p' "$plugin" | head -1)
+            [ -z "$bin" ] || "$bin" apply "$st" "$tid" busy --gen "$gen" --source opencode-plugin \
+              --event session-execution-started >/dev/null 2>&1 || true
+          fi
           [ -z "${FM_FAKE_LAUNCH_TRANSPORT_FAIL_AFTER_START:-}" ] || exit 1
           ;;
       esac
@@ -3339,6 +3351,53 @@ SH
   pass "fm-control exit removes the dialog file before it releases the control lock"
 }
 
+test_resume_session_continues_opencode_across_a_model_switch() {
+  local dir out rc
+  dir=$(new_case resume-oc rl91)
+  add_ship_task "$dir" rl91 opencode
+  printf 'opencode' > "$dir/fake/command"
+  printf 'opencode' > "$dir/fake/becomes"
+  out=$(FM_FAKE_OPENCODE_TURN_STARTS=1 FM_OPENCODE_POLL_INTERVAL=0.01 \
+    run_control "$dir" rl91 relaunch --model openai/gpt-5.6-sol --resume-session continue \
+    --note "Model wall on the prior model; continue the conversation."); rc=$?
+  expect_code 0 "$rc" "an opencode relaunch should resume its session"$'\n'"$out"
+  assert_grep "/exit" "$dir/fake/literal" "the walled agent should have been exited"
+  assert_grep "opencode --continue --model 'openai/gpt-5.6-sol' --prompt" "$dir/fake/literal" \
+    "the replacement must continue the prior opencode session on the new model"
+  [ "$(meta_field "$dir" rl91 session_resume)" = continue ] \
+    || fail "the resumed session must be recorded in the task record"
+  [ "$(meta_field "$dir" rl91 model)" = openai/gpt-5.6-sol ] \
+    || fail "the record must name the model the task now runs on"
+  : > "$dir/fake/literal"
+  printf 'opencode' > "$dir/fake/command"
+  out=$(FM_FAKE_OPENCODE_TURN_STARTS=1 run_control "$dir" rl91 relaunch --note "plain relaunch"); rc=$?
+  expect_code 0 "$rc" "a later relaunch should still work"$'\n'"$out"
+  assert_no_grep "--continue" "$dir/fake/literal" "a plain relaunch must not resume a session"
+  [ -z "$(meta_field "$dir" rl91 session_resume)" ] \
+    || fail "a plain relaunch must drop the stale session record"
+  pass "fm-control relaunch --resume-session: opencode keeps its conversation across a model switch"
+}
+
+test_resume_session_is_refused_outside_opencode() {
+  local dir out rc before
+  dir=$(new_case resume-claude rl92)
+  add_ship_task "$dir" rl92 claude
+  before=$(cat "$dir/home/state/rl92.meta")
+  out=$(run_control "$dir" rl92 relaunch --resume-session continue --note "wall"); rc=$?
+  expect_code 1 "$rc" "a claude task has no session to resume"
+  assert_contains "$out" "needs an opencode task relaunching onto opencode" "the refusal names the rule"
+  assert_no_grep "/quit" "$dir/fake/literal" "the agent must not be stopped for a refused relaunch"
+  [ "$(cat "$dir/home/state/rl92.meta")" = "$before" ] || fail "a refusal must leave the record unchanged"
+  out=$(run_control "$dir" rl92 exit --resume-session continue); rc=$?
+  expect_code 1 "$rc" "--resume-session belongs to relaunch only"
+  out=$(run_spawn "$dir" rl92 --resume-session continue); rc=$?
+  expect_code 1 "$rc" "--resume-session needs --relaunch"
+  assert_contains "$out" "applies to --relaunch only" "fm-spawn names the rule"
+  pass "fm-control relaunch --resume-session: refused before anything stops outside opencode"
+}
+
+test_resume_session_continues_opencode_across_a_model_switch
+test_resume_session_is_refused_outside_opencode
 test_relaunch_off_opencode_removes_tracked_wiring
 test_exit_and_relaunch_remove_the_dialog_file
 test_exit_removes_the_dialog_file_before_releasing_the_lock

@@ -72,6 +72,9 @@ It is not deterministic across the verified adapters: codex, grok, gemini, devin
 `relaunch` uses the brief on disk - not a harness-private session - as the durable instruction when the backend can prove the old agent stopped and the composer is empty; Devin on Herdr currently fails that composer check and refuses.
 T3 Code cannot host a fresh replacement agent in a thread, so `relaunch` refuses before stopping anything.
 A relaunch does take one session reference when the endpoint's own runtime recorded it - see [the relaunch transaction](#transactional-relaunch) - but that is a relaunch input, not a caller-facing verb.
+The one caller-facing session option is `relaunch --resume-session continue|<id>`, for an opencode task relaunching onto opencode: its sessions persist on disk independent of the model, so the replacement starts `opencode --continue` (or `--session <id>`) and the conversation survives a model switch.
+`bin/fm-control.sh` refuses it before anything stops for any other harness pair, and the launch owner records `session_resume=` in the task record for that launch only.
+`bin/fm-wall-failover.sh` drives it when a worker is stopped by a model usage wall; Claude cross-account resume is not supported because a Claude session is tied to its account config dir.
 
 ## Transactional relaunch
 
@@ -228,6 +231,7 @@ The empirical basis for each adapter's value is the `harness-adapters` skill's v
 ## Verification
 
 - `tests/fm-control.test.sh` - the adapter contract for its verified-harness lane (adapters outside the lane pin their control mechanics in their own harness suites), the backend capability matrix, exact-id scoping, the closed verb list, the busy, idle, dead, and idempotent lifecycle cases, and marker non-regression, all against a stubbed session provider.
+- `tests/fm-wall-failover.test.sh` - wall detection from endpoint error strings and a quota snapshot, and the failover relaunch it drives through a stubbed control plane.
 - `tests/fm-control-relaunch.test.sh` - the relaunch transaction: identity preservation, harness switching, the progress note, checkpoint refusals, rollback after a failed launch, and the endpoint-absence proof both verbs share - the Herdr reclaim of a destroyed endpoint, and the tmux all-sockets sweep (relaunch when absent everywhere, refusal when present on one socket or a socket is unreadable).
 - `tests/fm-control-herdr-smoke.test.sh` - the second state-verified backend against the real herdr binary, on an isolated throwaway lab session.
 - `tests/fm-backend-rex.test.sh` and `tests/fm-backend-rex-smoke.test.sh` - the Rex classifier and absence proof against a stateful fake CLI and a private test server; [`docs/verification/runtime-backends.md`](verification/runtime-backends.md#rex) records the live `interrupt`, `exit`, endpoint-gone, and reclaim runs.

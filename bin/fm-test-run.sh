@@ -1115,6 +1115,7 @@ tests/fm-wake-drain-open-decisions.test.sh 11264
 tests/fm-wake-drain-outcome-backstop.test.sh 53189
 tests/fm-wake-drain-unread-status.test.sh 31657
 tests/fm-wake-queue.test.sh 231980
+tests/fm-wall-failover.test.sh 2000
 tests/fm-warm-compact-herdr-live-e2e.test.sh 81
 tests/fm-warm-compact.test.sh 441
 tests/fm-watch-arm.test.sh 317144

@@ -72,6 +72,7 @@
 #   steering inbox. This never rewrites a project's instruction files or a
 #   secondmate's charter.
 #        fm-spawn.sh <task-id> --relaunch [--harness <name>] [--model <name>] [--effort <level>] [--account <value>]
+#                                         [--resume-session continue|<opencode-session-id>]
 #   --relaunch launches a replacement agent for an EXISTING task into that
 #   task's own recorded worktree, reusing its recorded endpoint when that
 #   endpoint still exists, instead of creating either from scratch. It is
@@ -83,7 +84,10 @@
 #   validated state/<id>.meta, so --backend, --scout, --secondmate, a project
 #   positional, and batch pairs are all refused alongside it; only harness,
 #   model, effort, and a declared Claude account may change, which is what
-#   makes a harness switch one ordinary relaunch. It refuses unless the
+#   makes a harness switch one ordinary relaunch. --resume-session (opencode
+#   only) launches `opencode --continue` (or `--session <id>`) so the replacement
+#   keeps the prior conversation across a model switch, and records
+#   session_resume= in the task record. It refuses unless the
 #   recorded endpoint is positively agent-free on a backend with both a
 #   recovery-grade agent-state classifier and replacement-agent support
 #   (tmux or herdr), and clears the previous harness's per-task wiring
@@ -635,6 +639,8 @@
 #                  the same binary the version-gate probe reads, so the recorded
 #                  major can never describe a different executable than the pane
 #                  runs (empty resolution falls back to a bare `opencode`)
+#     __OCRESUME__  optional relaunch-only `--continue ` or `--session <id> ` from
+#                  --resume-session (supplies its own trailing space, empty otherwise)
 #     __POLYTOKENBIN__ resolved, polytoken-verified executable for a polytoken launch
 #     __POLYTOKENCONFIG__ firstmate-owned per-task polytoken config dir (mirrored
 #                  operator config with the unattended permission posture enforced)
@@ -1095,6 +1101,7 @@ UPSTREAM_CONSENT_SET=0
 TRACEPARENT_SET=0
 REPO_UNRECORDED_OK=0
 RELAUNCH=0
+RESUME_SESSION=
 # Opt-in only: exact-resume presentation-order lock waits instead of refusing.
 # Absent/unset keeps upstream refuse-on-contention. See header.
 HERDR_RESUME_LOCK_WAIT=0
@@ -1125,6 +1132,7 @@ for a in "$@"; do
       ACCOUNT_ARG=$a
       ACCOUNT_SET=1
       ;;
+    resume-session) RESUME_SESSION=$a ;;
     dispatch-override) DISPATCH_OVERRIDE=$a ;;
     hermes-profile)
       HERMES_PROFILE=$a
@@ -1197,6 +1205,8 @@ for a in "$@"; do
     ACCOUNT_ARG=${a#--account=}
     ACCOUNT_SET=1
     ;;
+  --resume-session) want_value=resume-session ;;
+  --resume-session=*) RESUME_SESSION=${a#--resume-session=} ;;
   --dispatch-override) want_value=dispatch-override ;;
   --dispatch-override=*) DISPATCH_OVERRIDE=${a#--dispatch-override=} ;;
   --hermes-profile) want_value=hermes-profile ;;
@@ -1314,6 +1324,21 @@ case "$EFFORT" in
   exit 1
   ;;
 esac
+
+# --resume-session continues an opencode conversation across a relaunch, so it
+# only means something on one (header: "--resume-session").
+if [ -n "$RESUME_SESSION" ]; then
+  [ "$RELAUNCH" -eq 1 ] || {
+    echo "error: --resume-session applies to --relaunch only" >&2
+    exit 1
+  }
+  case "$RESUME_SESSION" in
+  *[!A-Za-z0-9._-]*)
+    echo "error: --resume-session takes 'continue' or an opencode session id (letters, digits, '.', '_', '-')" >&2
+    exit 1
+    ;;
+  esac
+fi
 
 # --relaunch reuses an existing task's endpoint, worktree, project, and kind,
 # so every axis this block resolves for a fresh spawn instead comes from that
@@ -2769,6 +2794,10 @@ if [ "$RELAUNCH" -eq 1 ]; then
     echo "error: task $ID has no recorded harness; pass --harness to relaunch it" >&2
     exit 1
   }
+  [ -z "$RESUME_SESSION" ] || [ "$ARG3" = opencode ] || {
+    echo "error: --resume-session is verified for opencode only (its sessions persist on disk independent of model); '$ARG3' relaunches with a fresh session" >&2
+    exit 1
+  }
 elif [ "$KIND" = secondmate ]; then
   case "${POS[1]:-}" in
   '' | claude | codex | opencode | pi | pi-signed | grok | kimi | cursor | gemini | muse | rovo | omp | agy | devin | commandcode | polytoken | cortex | kiro | hermes)
@@ -3090,7 +3119,7 @@ launch_template() {
       printf '%s' 'codex __MODELFLAG____EFFORTFLAG____CODEXAPPROVALFLAG__ --disable hooks -c "notify=[\"bash\",\"-c\",\"touch __TURNEND__\"]" "$(__OPINPUT__ encode launch-brief < __BRIEF__)"'
     fi
     ;;
-  opencode) printf '%s' 'OPENCODE_CONFIG_CONTENT='\''{"permission":{"*":"allow"}__EFFORTFLAG__}'\'' __OPENCODEBIN__ __MODELFLAG__--prompt "$(__OPINPUT__ encode launch-brief < __BRIEF__)"' ;;
+  opencode) printf '%s' 'OPENCODE_CONFIG_CONTENT='\''{"permission":{"*":"allow"}__EFFORTFLAG__}'\'' __OPENCODEBIN__ __OCRESUME____MODELFLAG__--prompt "$(__OPINPUT__ encode launch-brief < __BRIEF__)"' ;;
   pi | pi-signed)
     printf '%s' '__PIBIN____PITUIMODE____PIAPPROVE____PIEXCLUDE____PIRESUME__'
     if [ "$kind" = secondmate ]; then
@@ -7928,7 +7957,7 @@ SPAWN_META_PATH=$SPAWN_META_TMP
 preserve_relaunch_meta() {
   awk -F= '
     BEGIN {
-      split("window endpoint_task_id worktree project harness hermes_profile hermes_home kind mode yolo branch tasktmp base_branch upstream_consent forge backup_remote backup_prefix model effort opencode_version account account_provider account_request account_reason omp_profile busy_gen spawn_gen approval_mode traceparent backend herdr_session herdr_workspace_id herdr_tab_id herdr_pane_id zellij_session zellij_tab_id zellij_pane_id orca_worktree_id terminal cmux_workspace_id cmux_surface_id paseo_terminal_id paseo_workspace_id rex_server rex_session_id rex_window_id rex_block_id t3_thread_id t3_project_id tern_session_id tern_tab_id tern_block_id hc_session hc_terminal home projects control_relaunch_tx polytoken_session polytoken_port polytoken_credential", keys, " ")
+      split("window endpoint_task_id worktree project harness hermes_profile hermes_home kind mode yolo branch tasktmp base_branch upstream_consent forge backup_remote backup_prefix model effort opencode_version account account_provider account_request account_reason omp_profile busy_gen spawn_gen approval_mode traceparent backend herdr_session herdr_workspace_id herdr_tab_id herdr_pane_id zellij_session zellij_tab_id zellij_pane_id orca_worktree_id terminal cmux_workspace_id cmux_surface_id paseo_terminal_id paseo_workspace_id rex_server rex_session_id rex_window_id rex_block_id t3_thread_id t3_project_id tern_session_id tern_tab_id tern_block_id hc_session hc_terminal home projects control_relaunch_tx polytoken_session polytoken_port polytoken_credential session_resume", keys, " ")
       for (i in keys) owned[keys[i]] = 1
     }
     !($1 in owned)
@@ -7964,6 +7993,10 @@ preserve_relaunch_meta() {
   # agent's TUI understands. Written only when a version was resolved, so a
   # non-opencode or undetectable task record stays byte-identical.
   [ -z "$OPENCODE_VERSION" ] || echo "opencode_version=$OPENCODE_VERSION"
+  # The opencode session a wall failover resumed ('continue' = the cwd's most
+  # recent session, else an explicit id). Written only on that relaunch; every
+  # other relaunch drops the key, so it always names the latest launch.
+  [ -z "$RESUME_SESSION" ] || echo "session_resume=$RESUME_SESSION"
   # The worker account pin, only when this home declares one, so an unpinned
   # task record stays byte-identical.
   [ -z "$WORKER_ACCOUNT" ] || echo "account=$WORKER_ACCOUNT_DECLARED"
@@ -8255,6 +8288,14 @@ opencode)
   fi
   [ "$OPENCODE_MAJOR" -lt 2 ] || oc_launch_bin="$oc_launch_bin --standalone"
   LAUNCH=${LAUNCH//__OPENCODEBIN__/"$oc_launch_bin"}
+  # Wall failover: the session lives on disk independent of the model, so the
+  # replacement continues it instead of opening a fresh one.
+  case "$RESUME_SESSION" in
+  '') oc_resume= ;;
+  continue) oc_resume='--continue ' ;;
+  *) oc_resume="--session $(shell_quote "$RESUME_SESSION") " ;;
+  esac
+  LAUNCH=${LAUNCH//__OCRESUME__/$oc_resume}
   ;;
 polytoken)
   LAUNCH=${LAUNCH//__POLYTOKENBIN__/"$(shell_quote "$POLYTOKEN_BIN")"}
@@ -8823,7 +8864,9 @@ if [ "$HARNESS" = rovo ]; then
     exit 1
   fi
 fi
-if [ "$HARNESS" = opencode ] && [ "$OPENCODE_MAJOR" -ge 2 ]; then
+# A resumed session does not auto-submit --prompt on any major, so it takes the
+# same one-Enter delivery gate OpenCode 2 always does.
+if [ "$HARNESS" = opencode ] && { [ "$OPENCODE_MAJOR" -ge 2 ] || [ -n "$RESUME_SESSION" ]; }; then
   if ! opencode2_wait_for_delivery; then
     printf '%s\n' "$(status_stamp_line "failed: opencode $OPENCODE_VERSION did not start the brief turn in window $T")" >>"$STATE/$ID.status"
     echo "error: opencode $OPENCODE_VERSION did not start the brief turn; inspect window $T" >&2
