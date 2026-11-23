@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Store Monitor</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2330;--mut:#6b7686;--line:#e3e7ee;--live:#1a9d57;--quiet:#b7791f;--empty:#8a94a3;--bad:#d1384a;--acc:#2f5fd0}
+@media (prefers-color-scheme:dark){:root{--bg:#10141b;--card:#181e28;--fg:#e6eaf1;--mut:#8e9aab;--line:#273041;--live:#3ecf86;--quiet:#e0a43a;--empty:#6c7787;--bad:#ff6b7d;--acc:#7ea3ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,-apple-system,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px}
+header{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:12px}
+h1{font-size:20px;margin:0}
+.sub{color:var(--mut);font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line)}
+.ok{color:var(--live)}.bad{color:var(--bad)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:16px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.tile b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.tile span{color:var(--mut);font-size:12px}
+.cols{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;overflow:hidden;min-width:0}
+.card h2{font-size:13px;margin:0;padding:8px 12px;border-bottom:1px solid var(--line);color:var(--mut);text-transform:uppercase;letter-spacing:.04em;display:flex;justify-content:space-between;gap:8px}
+.scroll{overflow:auto;max-height:70vh}
+table{border-collapse:collapse;width:100%}
+th,td{padding:5px 10px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:var(--card);color:var(--mut);font-weight:500;font-size:12px;cursor:pointer;border-bottom:1px solid var(--line)}
+tr:hover td{background:color-mix(in srgb,var(--acc) 7%,transparent)}
+tr.sel td{background:color-mix(in srgb,var(--acc) 14%,transparent)}
+td.name{cursor:pointer;font-weight:500}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--empty)}
+.live .dot{background:var(--live)}.quiet .dot{background:var(--quiet)}
+tr.empty td{color:var(--mut)}
+.mut{color:var(--mut)}
+ul{list-style:none;margin:0;padding:0}
+li{padding:6px 12px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px}
+li:last-child{border:0}
+li .t{color:var(--mut);font-size:12px;grid-row:span 2;white-space:nowrap}
+li .l1{display:flex;gap:6px;align-items:baseline;min-width:0;flex-wrap:wrap}
+li .st{font-weight:600;color:var(--acc)}
+li .vb{font-size:12px;padding:0 6px;border-radius:4px;border:1px solid var(--line)}
+li .ti{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li.new{animation:flash 2s}
+@keyframes flash{from{background:color-mix(in srgb,var(--acc) 25%,transparent)}to{background:transparent}}
+.clear{cursor:pointer;color:var(--acc);text-transform:none;letter-spacing:0}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Store Monitor</h1>
+  <div class="sub"><span id="conn" class="pill">connecting</span> <span id="meta"></span></div>
+</header>
+<div class="tiles" id="tiles"></div>
+<div class="cols">
+  <section class="card"><h2><span>Stores</span><span class="sub" id="count"></span></h2>
+    <div class="scroll"><table id="tbl"><thead><tr>
+      <th data-k="store">Store</th><th data-k="total">Total</th><th data-k="open">Open</th><th data-k="ready">Ready</th><th data-k="in_progress">Active</th><th data-k="blocked">Blocked</th><th data-k="updated_24h">24h</th><th data-k="last_write_ts">Last write</th>
+    </tr></thead><tbody></tbody></table></div></section>
+  <section class="card"><h2><span id="feedtitle">Change feed</span><span class="clear" id="clear" hidden>show all</span></h2>
+    <div class="scroll"><ul id="feed"></ul></div></section>
+</div>
+</main>
+<script>
+let state=null,sort={k:"last_write_ts",dir:-1},filter=null,seen=new Set(),first=true;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function ago(ts,now){if(!ts)return "never";const s=Math.max(0,now-ts);
+ if(s<60)return Math.floor(s)+"s ago";if(s<3600)return Math.floor(s/60)+"m ago";
+ if(s<86400)return Math.floor(s/3600)+"h ago";return Math.floor(s/86400)+"d ago";}
+function render(){
+ if(!state)return;const {now,health:h,fleet:f,stores,feed}=state;
+ const c=$("#conn");c.textContent=h.reachable?"server reachable":"server unreachable";c.className="pill "+(h.reachable?"ok":"bad");
+ $("#meta").textContent=h.reachable?`polled ${ago(h.last_poll,now)} in ${h.poll_ms}ms · ${h.failures} failed polls`:`${h.error||""} · last good ${ago(h.last_ok,now)}`;
+ const T=[["Stores",f.stores],["Live (24h)",f.live],["Quiet",f.quiet],["Empty",f.empty],["Beads",f.total],["Open",f.open],["Ready",f.ready],["In progress",f.in_progress],["Blocked",f.blocked],["Changed 24h",f.updated_24h],["Changed 1h",f.updated_1h],["Created 24h",f.created_24h]];
+ $("#tiles").innerHTML=T.map(([k,v])=>`<div class="tile"><b>${(v??0).toLocaleString()}</b><span>${k}</span></div>`).join("");
+ const rows=[...stores].sort((a,b)=>{const x=a[sort.k]??-1,y=b[sort.k]??-1;return (x>y?1:x<y?-1:0)*sort.dir||a.store.localeCompare(b.store)});
+ $("#count").textContent=rows.length+" stores";
+ $("#tbl tbody").innerHTML=rows.map(s=>`<tr class="${s.state} ${filter===s.store?"sel":""}"><td class="name" data-s="${esc(s.store)}" title="${esc(s.prefixes.join(", "))}"><span class="dot"></span>${esc(s.store)}</td><td>${s.total.toLocaleString()}</td><td>${s.open.toLocaleString()}</td><td>${s.ready.toLocaleString()}</td><td>${s.in_progress}</td><td class="${s.blocked?"bad":""}">${s.blocked}</td><td>${s.updated_24h}</td><td class="mut">${ago(s.last_write_ts,now)}</td></tr>`).join("");
+ const fe=feed.filter(e=>!filter||e.store===filter);
+ $("#feedtitle").textContent=filter?`Change feed · ${filter}`:"Change feed";$("#clear").hidden=!filter;
+ $("#feed").innerHTML=fe.slice(0,120).map(e=>{const n=!first&&!seen.has(e.hash);return `<li class="${n?"new":""}"><span class="t">${ago(e.ts,now)}</span><span class="l1"><span class="st">${esc(e.store)}</span><span class="vb">${esc(e.verb)}</span><span>${esc(e.id)}</span></span><span class="ti">${esc(e.title||(e.id?"":e.message))}</span></li>`}).join("")||'<li class="mut">no changes</li>';
+ feed.forEach(e=>seen.add(e.hash));first=false;
+}
+async function tick(){
+ try{const r=await fetch("api/state",{cache:"no-store"});state=await r.json();}
+ catch(e){if(state)state.health={...state.health,reachable:false,error:"dashboard unreachable"};}
+ render();
+}
+document.addEventListener("click",ev=>{
+ const th=ev.target.closest("th[data-k]");if(th){const k=th.dataset.k;sort={k,dir:sort.k===k?-sort.dir:(k==="store"?1:-1)};render();return;}
+ const td=ev.target.closest("td.name");if(td){filter=filter===td.dataset.s?null:td.dataset.s;render();return;}
+ if(ev.target.id==="clear"){filter=null;render();}
+});
+tick();setInterval(tick,5000);
+</script>
+</body>
+</html>
