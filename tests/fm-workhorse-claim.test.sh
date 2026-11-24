@@ -6,8 +6,10 @@
 # and its lost-race exit, the brief seeded from the bead through the real
 # fm-brief.sh, the claim released when the scaffold fails, oldest-first pick
 # when no id is named, and every refusal, each of which must leave the bead
-# unclaimed. The real scripts run against a fake `task` store pinned away from
-# the cwd.
+# unclaimed. The claiming mate's id comes from --as, FM_WORKHORSE_MATE, the
+# home's config/workhorse-mate, or the default, in that order, and the claim is
+# written to the store as that mate. The real scripts run against a fake `task`
+# store pinned away from the cwd.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -98,6 +100,7 @@ test_claim_takes_the_oldest_and_seeds_the_brief() {
   assert_contains "$out" "claimed $first as bench-mate" "the oldest unclaimed full brief is taken"
   assert_equals "in_progress" "$(bead_field "$first" .status)" "status becomes in_progress"
   assert_equals "bench-mate" "$(bead_field "$first" .assignee)" "assignee is the claimer"
+  assert_equals "bench-mate" "$(bead_field "$first" .claimed_by)" "the claim is written to the store as the claimer"
   assert_contains "$out" "task-id: wh-$first" "the task id is derived from the bead"
   assert_contains "$out" "project: demo-project" "the project is passed on"
   assert_contains "$out" "mode: local-only" "the delivery mode is passed on"
@@ -154,6 +157,62 @@ test_scaffold_failure_releases_the_claim() {
   pass "a failed scaffold gives the bead back"
 }
 
+# claim_from <home> <args...> - claim with FM_HOME naming <home>.
+claim_from() {
+  local home=$1
+  shift
+  (cd "$WH_DECOY" && FM_HOME="$home" "$CLAIM" claim "$@")
+}
+
+test_mate_identity_resolves_in_order() {
+  local id out marked configured
+  marked=$(wh_mate_home marked-home some-secondmate)
+  configured=$(wh_mate_home configured-home some-secondmate workhorse-configured)
+
+  id=$(file_bead "A brief claimed by the default mate")
+  out=$(claim claim "$id" 2>&1) || fail "the default mate should claim: $out"
+  assert_contains "$out" "claimed $id as workhorse-mate" "with no source naming a mate the default is unchanged"
+  assert_equals "workhorse-mate" "$(bead_field "$id" .claimed_by)" "the default mate is the store actor"
+
+  id=$(file_bead "A brief claimed from a seeded home with no config")
+  out=$(claim_from "$marked" "$id" 2>&1) || fail "a seeded home with no config should claim: $out"
+  assert_contains "$out" "claimed $id as workhorse-mate" "a home's secondmate marker never renames the mate"
+
+  id=$(file_bead "A brief claimed from a configured home")
+  out=$(BEADS_ACTOR=someone-else BD_ACTOR=another-one claim_from "$configured" "$id" 2>&1) || fail "a configured home should claim: $out"
+  assert_contains "$out" "claimed $id as workhorse-configured" "config/workhorse-mate names the mate"
+  assert_equals "workhorse-configured" "$(bead_field "$id" .claimed_by)" "the mate, not the ambient actor, is the store actor"
+  assert_contains "$out" "brief: $configured/data/wh-$id/brief.md" "the brief lands in that mate's home"
+
+  id=$(file_bead "A brief claimed under an environment id")
+  out=$(FM_WORKHORSE_MATE=workhorse-env claim_from "$configured" "$id" 2>&1) || fail "FM_WORKHORSE_MATE should claim: $out"
+  assert_contains "$out" "claimed $id as workhorse-env" "FM_WORKHORSE_MATE wins over the home's config"
+
+  id=$(file_bead "A brief claimed under an explicit id")
+  out=$(FM_WORKHORSE_MATE=workhorse-env claim_from "$configured" "$id" --as workhorse-flag 2>&1) || fail "--as should claim: $out"
+  assert_contains "$out" "claimed $id as workhorse-flag" "--as wins over everything"
+  assert_equals "workhorse-flag" "$(bead_field "$id" .assignee)" "the assignee is the explicit id"
+  pass "the claiming mate is --as, then FM_WORKHORSE_MATE, then home config, then the unchanged default"
+}
+
+test_unusable_mate_ids_are_refused() {
+  local id out rc=0 blank
+  id=$(file_bead "A brief nobody may claim with a bad id")
+  out=$(FM_WORKHORSE_MATE="bad mate" claim claim "$id" 2>&1) || rc=$?
+  expect_code 2 "$rc" "an invalid FM_WORKHORSE_MATE" "$out"
+  assert_contains "$out" "from FM_WORKHORSE_MATE is not a valid workhorse mate id" "the bad source is named"
+  blank=$(wh_mate_home blank-config-home some-secondmate)
+  : >"$blank/config/workhorse-mate"
+  rc=0; out=$(claim_from "$blank" "$id" 2>&1) || rc=$?
+  expect_code 2 "$rc" "a config file with no id" "$out"
+  assert_contains "$out" "names no workhorse mate id" "an empty config is refused rather than skipped"
+  rc=0; out=$(claim claim "$id" --as 2>&1) || rc=$?
+  expect_code 2 "$rc" "--as with no value" "$out"
+  assert_equals "open" "$(bead_field "$id" .status)" "the bead stays open"
+  assert_equals "" "$(bead_field "$id" .assignee)" "the bead stays unassigned"
+  pass "an invalid or empty mate id is refused and claims nothing"
+}
+
 test_every_call_was_pinned_to_the_task_store() {
   assert_not_contains "$(cut -d'|' -f1,2 "$WH_LOG" | sort -u)" "$WH_DECOY" "no call used the caller's cwd or its .beads"
   assert_equals "$WH_STORE" "$(cut -d'|' -f2 "$WH_LOG" | sort -u)" "every call carried the pinned BEADS_DIR"
@@ -170,4 +229,6 @@ fm_test_run \
   test_claimed_bead_is_not_claimable_again \
   test_lost_race_exits_5_and_other_failures_exit_1 \
   test_scaffold_failure_releases_the_claim \
+  test_mate_identity_resolves_in_order \
+  test_unusable_mate_ids_are_refused \
   test_every_call_was_pinned_to_the_task_store

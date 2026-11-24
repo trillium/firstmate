@@ -3,7 +3,8 @@
 # Usage: . bin/fm-workhorse-lib.sh
 #
 # This file is the single owner of how the workhorse flow reaches its bead
-# store and how a workhorse bead's body is laid out and read back.
+# store, of who the workhorse mate is, and of how a workhorse bead's body is
+# laid out and read back.
 #
 # STORE PINNING. Every call goes through `task` (the tasks federation CLI)
 # with BEADS_DIR exported explicitly to the task store and with the working
@@ -12,6 +13,27 @@
 # to $HOME/data/tasks/.beads; FM_WORKHORSE_BEADS_DIR overrides it for a host
 # whose task store lives elsewhere. A pinned directory that does not exist is
 # refused rather than silently falling through to another store.
+#
+# MATE IDENTITY. One id names the workhorse mate: the fm-send target a filer
+# rings, the assignee a claim sets, and the store actor a claim and a close
+# act as. fm_workhorse_mate_id resolves it from the first source that names
+# one:
+#   1. an explicit id the caller passes (claim and close: --as <mate-id>)
+#   2. FM_WORKHORSE_MATE
+#   3. the first non-blank line of <home>/config/workhorse-mate
+#   4. workhorse-mate
+# <home> is the home the calling script already works in (ring:
+# FM_WORKHORSE_HOME, else FM_HOME; claim and close: FM_HOME). So a workhorse
+# whose id is not the default writes that id once to config/workhorse-mate in
+# its own home, and a home that files to it does the same; a home with no such
+# file keeps the default. The id is never derived from a home's
+# .fm-secondmate-home marker: a home's secondmate id need not be the id it
+# serves the queue under. A source that names an invalid id, or a config file
+# with no id in it, is refused instead of skipped.
+# fm_workhorse_task_as runs one store call as that mate by setting BEADS_ACTOR
+# and BD_ACTOR for it, because the store refuses to close a bead whose assignee
+# is not the acting actor and an ambient value of either variable would
+# otherwise decide who the tools act as.
 #
 # BEAD BODY. The description is a Markdown brief with exactly these `## `
 # sections, in this order (fm-workhorse-file.sh writes them; claim and close
@@ -22,6 +44,7 @@
 # requires. The delivery section carries `mode:`, `yolo:`, and `project:` lines.
 
 FM_WORKHORSE_LABEL=workhorse
+FM_WORKHORSE_DEFAULT_MATE=workhorse-mate
 
 fm_workhorse_beads_dir() {
   printf '%s\n' "${FM_WORKHORSE_BEADS_DIR:-${HOME:-}/data/tasks/.beads}"
@@ -53,6 +76,55 @@ fm_workhorse_task() {
     cd "$(dirname "$dir")" || exit 1
     BEADS_DIR="$dir" exec task "$@"
   )
+}
+
+# Run `task <args>` against the pinned store as <mate-id>: the store's actor is
+# that mate for this one call, whatever the caller's environment holds.
+fm_workhorse_task_as() {  # <mate-id> <task args...>
+  local mate=$1 dir
+  shift
+  dir=$(fm_workhorse_beads_dir)
+  (
+    cd "$(dirname "$dir")" || exit 1
+    BEADS_DIR="$dir" BEADS_ACTOR="$mate" BD_ACTOR="$mate" exec task "$@"
+  )
+}
+
+fm_workhorse_valid_mate_id() {  # <id>
+  printf '%s' "$1" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$'
+}
+
+# Print the first non-blank line of <file> without surrounding whitespace.
+fm_workhorse_first_line() {  # <file>
+  sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' -e '/^$/d' "$1" 2>/dev/null | head -n1
+}
+
+# Print the workhorse mate's id (see MATE IDENTITY above). <home> may be empty
+# when the caller has none. Prints the refusal and returns 1 when the winning
+# source does not hold a valid id.
+fm_workhorse_mate_id() {  # <home> [<explicit-id>]
+  local home=$1 id=${2:-} from='the explicit mate id'
+  if [ -z "$id" ] && [ -n "${FM_WORKHORSE_MATE:-}" ]; then
+    id=$FM_WORKHORSE_MATE
+    from=FM_WORKHORSE_MATE
+  fi
+  if [ -z "$id" ] && [ -n "$home" ] && [ -e "$home/config/workhorse-mate" ]; then
+    from="$home/config/workhorse-mate"
+    id=$(fm_workhorse_first_line "$from")
+    [ -n "$id" ] || {
+      echo "error: $from names no workhorse mate id; write the id on its first line or remove the file" >&2
+      return 1
+    }
+  fi
+  if [ -z "$id" ]; then
+    id=$FM_WORKHORSE_DEFAULT_MATE
+    from='the default'
+  fi
+  fm_workhorse_valid_mate_id "$id" || {
+    echo "error: '$id' from $from is not a valid workhorse mate id" >&2
+    return 1
+  }
+  printf '%s\n' "$id"
 }
 
 # A bead id is a lowercase slug; this rejects anything that could be read as a

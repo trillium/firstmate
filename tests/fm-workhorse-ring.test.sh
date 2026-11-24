@@ -4,7 +4,9 @@
 # Covers: the one-line routed send through fm-send with an explicit home and
 # mate, the exit when fm-send does not confirm delivery, and the refusals that
 # must ring nothing (no home chosen, bad bead id, absent bead, bead without the
-# workhorse label, absent pinned store).
+# workhorse label, absent pinned store, unusable mate id). The mate rung is
+# FM_WORKHORSE_MATE, else the chosen home's config/workhorse-mate, else the
+# default; the filing home's own identity marker never names it.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -41,6 +43,40 @@ test_home_and_mate_overrides() {
     || fail "overrides should ring"
   assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$TMP_ROOT/other-home|bench-mate " "FM_WORKHORSE_HOME and FM_WORKHORSE_MATE win"
   pass "FM_WORKHORSE_HOME and FM_WORKHORSE_MATE select the home and mate"
+}
+
+test_home_config_names_the_mate() {
+  local filer other out rc=0
+  filer=$(wh_mate_home filing-home porter workhorse-m2)
+  other=$(wh_mate_home other-filing-home '' workhorse-other)
+
+  : >"$WH_SEND_LOG"
+  (cd "$WH_DECOY" && FM_HOME="$filer" "$RING" "$WORK_BEAD") >/dev/null || fail "a configured home should ring"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$filer|workhorse-m2 " "the home's config names the mate to ring"
+
+  : >"$WH_SEND_LOG"
+  (cd "$WH_DECOY" && FM_HOME="$filer" FM_WORKHORSE_HOME="$other" "$RING" "$WORK_BEAD") >/dev/null || fail "FM_WORKHORSE_HOME should ring"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$other|workhorse-other " "the config read is the chosen home's, not FM_HOME's"
+
+  : >"$WH_SEND_LOG"
+  (cd "$WH_DECOY" && FM_HOME="$filer" FM_WORKHORSE_MATE=workhorse-env "$RING" "$WORK_BEAD") >/dev/null || fail "the environment should ring"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$filer|workhorse-env " "FM_WORKHORSE_MATE wins over the home's config"
+
+  : >"$WH_SEND_LOG"
+  rm -f "$filer/config/workhorse-mate"
+  (cd "$WH_DECOY" && FM_HOME="$filer" "$RING" "$WORK_BEAD") >/dev/null || fail "a filing secondmate home should ring"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$filer|workhorse-mate " "a filer's own identity marker is never the mate it rings"
+
+  : >"$WH_SEND_LOG"
+  : >"$filer/config/workhorse-mate"
+  out=$(cd "$WH_DECOY" && FM_HOME="$filer" "$RING" "$WORK_BEAD" 2>&1) || rc=$?
+  expect_code 2 "$rc" "a config file with no id" "$out"
+  assert_contains "$out" "names no workhorse mate id" "an empty config is refused rather than skipped"
+  rc=0; out=$(FM_WORKHORSE_MATE="--bogus" ring "$WORK_BEAD" 2>&1) || rc=$?
+  expect_code 2 "$rc" "a flag-like mate id" "$out"
+  assert_contains "$out" "is not a valid workhorse mate id" "the bad id is named"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "an unusable mate id sent nothing"
+  pass "the chosen home's config names the mate to ring, under FM_WORKHORSE_MATE, and a filer's own marker never does"
 }
 
 test_unconfirmed_delivery_exits_3_with_the_cause() {
@@ -96,6 +132,7 @@ test_reads_the_pinned_store_from_a_foreign_cwd() {
 fm_test_run \
   test_rings_one_routed_line_with_explicit_home \
   test_home_and_mate_overrides \
+  test_home_config_names_the_mate \
   test_unconfirmed_delivery_exits_3_with_the_cause \
   test_refusals_ring_nothing \
   test_reads_the_pinned_store_from_a_foreign_cwd

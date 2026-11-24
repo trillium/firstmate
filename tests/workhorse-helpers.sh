@@ -7,10 +7,18 @@
 # observable) and logs every call's cwd and BEADS_DIR, and an isolated copy of
 # the workhorse scripts whose sibling fm-send.sh is a recording fake.
 #
+# The fake keeps the real store's actor rules (bd 1.3.4, observed against a
+# real store): the acting actor is BEADS_ACTOR, else BD_ACTOR, else the
+# ambient user, here `ambient-user`; `close` refuses a bead whose assignee is
+# not that actor, while `update` and `comments add` accept any actor. Each
+# write records who made it (claimed_by, comment_authors, closed_by), and the
+# world starts with no actor or mate identity inherited from the caller.
+#
 # wh_world <root> sets: WH_STORE (pinned .beads dir), WH_DECOY (decoy cwd that
 # holds its own .beads), WH_FAKEBIN, WH_BIN (isolated script copy), WH_LOG
 # (task call log), WH_SEND_LOG (fake fm-send call log), WH_HOME (a fake mate
-# home). The fake fm-send exits WH_SEND_RC (default 0).
+# home that records no mate identity). The fake fm-send exits WH_SEND_RC
+# (default 0).
 
 wh_world() {  # <root>
   local root=$1
@@ -32,6 +40,7 @@ wh_world() {  # <root>
 # Fake `task`: beads live in $BEADS_DIR/store.json.
 set -eu
 store="${BEADS_DIR:?BEADS_DIR unset}/store.json"
+actor=${BEADS_ACTOR:-${BD_ACTOR:-ambient-user}}
 [ -f "$store" ] || printf '[]\n' >"$store"
 printf '%s|%s|%s\n' "$PWD" "$BEADS_DIR" "$(printf '%s' "$*" | tr '\n' ' ')" >>"$FAKE_TASK_LOG"
 cmd=$1
@@ -95,22 +104,29 @@ case "$cmd" in
     [ -n "$cur" ] || exit 1
     if [ "$ifa" != __unset__ ] && [ "$(printf '%s' "$cur" | jq -r '.assignee')" != "$ifa" ]; then exit 13; fi
     if [ "$ifs" != __unset__ ] && [ "$(printf '%s' "$cur" | jq -r '.status')" != "$ifs" ]; then exit 13; fi
-    save "$(jq --arg id "$id" --arg a "$assignee" --arg s "$status" '
+    save "$(jq --arg id "$id" --arg a "$assignee" --arg s "$status" --arg actor "$actor" '
       map(if .id == $id then
-        (if $a != "__unset__" then .assignee = $a else . end)
+        (if $a != "__unset__" then .assignee = $a | .claimed_by = $actor else . end)
         | (if $s != "__unset__" then .status = $s else . end)
       else . end)' "$store")"
     ;;
   comments)
     [ "$1" = add ] || exit 1
-    save "$(jq --arg id "$2" --arg c "$3" 'map(if .id == $id then .comments += [$c] else . end)' "$store")"
+    save "$(jq --arg id "$2" --arg c "$3" --arg actor "$actor" \
+      'map(if .id == $id then .comments += [$c] | .comment_authors += [$actor] else . end)' "$store")"
     ;;
   close)
     [ -z "${FAKE_CLOSE_RC:-}" ] || exit "$FAKE_CLOSE_RC"
     id=$1; shift
     reason=''
     [ "${1:-}" = --reason ] && reason=$2
-    save "$(jq --arg id "$id" --arg r "$reason" 'map(if .id == $id then .status = "closed" | .close_reason = $r else . end)' "$store")"
+    holder=$(jq -r --arg id "$id" '.[] | select(.id == $id) | .assignee' "$store")
+    if [ -n "$holder" ] && [ "$holder" != "$actor" ]; then
+      echo "cannot close $id: assignee is \"$holder\", actor is \"$actor\"; reclaim or use --force to override" >&2
+      exit 1
+    fi
+    save "$(jq --arg id "$id" --arg r "$reason" --arg actor "$actor" \
+      'map(if .id == $id then .status = "closed" | .close_reason = $r | .closed_by = $actor else . end)' "$store")"
     ;;
   *) echo "fake task: unsupported command $cmd" >&2; exit 1 ;;
 esac
@@ -125,6 +141,7 @@ printf 'FM_HOME=%s|%s\n' "${FM_HOME-<unset>}" "$*" >>"$WH_SEND_LOG"
 exit "${WH_SEND_RC:-0}"
 SH
   chmod +x "$WH_BIN/fm-send.sh"
+  unset BEADS_ACTOR BD_ACTOR FM_WORKHORSE_MATE FM_WORKHORSE_HOME
   export FAKE_TASK_LOG="$WH_LOG" WH_SEND_LOG
   export FM_WORKHORSE_BEADS_DIR="$WH_STORE"
   PATH="$WH_FAKEBIN:$PATH"
@@ -156,6 +173,19 @@ wh_file_no_evidence() {
     --dod "Tests cover the new key and its refusal path." \
     --mode local-only --yolo off --project demo-project --answer-to porter \
     "$@"
+}
+
+# wh_mate_home <name> [<marker-id>] [<config-id>] - make a fake home under the
+# world and print its path. <marker-id> writes the seeded-secondmate identity
+# marker (which must never name the workhorse mate); <config-id> writes
+# config/workhorse-mate. Pass '' to skip either.
+wh_mate_home() {
+  local home
+  home="$(dirname "$WH_HOME")/$1"
+  mkdir -p "$home/data" "$home/state" "$home/config"
+  [ -z "${2:-}" ] || printf '%s\n' "$2" >"$home/.fm-secondmate-home"
+  [ -z "${3:-}" ] || printf '%s\n' "$3" >"$home/config/workhorse-mate"
+  printf '%s\n' "$home"
 }
 
 # wh_store_count <beads-dir>

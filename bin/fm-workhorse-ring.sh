@@ -9,7 +9,10 @@
 # bin/fm-send.sh to the workhorse mate, with FM_HOME explicit: the home that
 # records the mate is FM_WORKHORSE_HOME, else FM_HOME, and neither being set
 # is refused, because fm-send would otherwise resolve the target against a
-# home nobody chose. The mate id is FM_WORKHORSE_MATE (default workhorse-mate).
+# home nobody chose. The mate rung is the one bin/fm-workhorse-lib.sh's MATE
+# IDENTITY section resolves for that home (workhorse-mate unless the
+# environment or the home names another); an id that is not valid is refused
+# before anything is sent.
 #
 # The send is an ordinary marked secondmate request, not fire-and-forget, so
 # the parent's pending-reply recovery and escalation re-ring a doorbell the
@@ -48,7 +51,7 @@ HOME_DIR=${FM_WORKHORSE_HOME:-${FM_HOME:-}}
   echo "fm-workhorse-ring: set FM_WORKHORSE_HOME or FM_HOME to the firstmate home that records the workhorse mate; fm-send will not guess one" >&2
   exit 2
 }
-MATE=${FM_WORKHORSE_MATE:-workhorse-mate}
+MATE=$(fm_workhorse_mate_id "$HOME_DIR") || exit 2
 
 fm_workhorse_store_check || exit 1
 fm_workhorse_bead_json "$BEAD" >/dev/null || exit 1

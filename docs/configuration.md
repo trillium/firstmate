@@ -12,7 +12,7 @@ Start with the directory layout, then use the setting reference for the behavior
 | Worker permissions, accounts, or environment | [Codex approval review](#codex-automatic-approval-review), [Claude permission mode](#claude-permission-mode-configclaude-permission-mode), [Codex permission mode](#codex-permission-mode-configcodex-permission-mode), [persistent managed-policy failover](#persistent-managed-policy-failover), [worker account pin](#worker-account-pin-configclaude-account-configpi-account), [several Claude accounts](#several-claude-accounts-configclaude-accounts), [worker tool exclusions](#worker-tool-exclusions-configcrew-exclude-tools), [worker launch environment](#worker-launch-environment-configlaunch-env-allowlist), and its [Orca environment source](#orca-environment-source-configlaunch-env-tmux-session) |
 | Backlog, preferences, and memory | [Backlog backend](#backlog-backend-taskstoml--configbacklog-backend), [captain preferences](#captain-preferences-datacaptainmd--datacaptain-sharedmd), [external memory tiers](#external-memory-tiers-memory-layering-section), [glossary store](#glossary-store), [record export](#record-export-configrecord-export-root), [startup memory budget](#startup-memory-budget-configstartup-memory-budget), and [stow guard](#stow-guard-configstow-guard) |
 | Supervision and presentation | [Pi supervision branch](#pi-supervision-branch), [supervision host](#supervision-host-configsupervision-host), [Codex native Stop park](#codex-native-stop-park-configcodex-stop-park), [warm-cache compaction](#warm-cache-compaction-configwarm-compact), and [Calm preference](#calm-preference-configcalm) |
-| Persistent secondmates | [Secondmate routes](#secondmate-routes-datasecondmatesmd) and [herdr tab labels](#tab-labels-configtab-labels) |
+| Persistent secondmates | [Secondmate routes](#secondmate-routes-datasecondmatesmd), [workhorse mate](#workhorse-mate-configworkhorse-mate), and [herdr tab labels](#tab-labels-configtab-labels) |
 | Review bots on owned GitHub pull requests | [Contribution review bots](#contribution-review-bots-configcontribution-review-bots) |
 | Claude cloud runs and the cloud credit | [Cloud runs](#cloud-runs-configcloud-credit--configcloud-timeout) |
 | Per-run overrides and tuning | [Environment variables](#environment-variables) |
@@ -1386,6 +1386,14 @@ This does not relax protection for any other untracked file.
 An existing linked-worktree home that predates this rule advances through its marker-only state during its next bootstrap or spawn local sync, after which Git ignores the marker normally.
 
 A local standalone-clone home cannot receive a primary-local commit through that no-fetch sync, so it receives the rule through `/updatefirstmate` instead.
+
+## Workhorse mate (config/workhorse-mate)
+
+The optional local, gitignored `config/workhorse-mate` names, on its first non-blank line, the id of the workhorse mate for this home.
+A home that files `workhorse` beads rings that mate, and the mate's own home claims and closes beads under that id, so a workhorse whose id is not `workhorse-mate` needs the file in both homes.
+With no file the id stays `workhorse-mate`, `FM_WORKHORSE_MATE` overrides the file for one command, and a file that names no valid id is refused rather than skipped.
+The file is not inherited by secondmate homes.
+[`bin/fm-workhorse-lib.sh`](../bin/fm-workhorse-lib.sh) owns the resolution order and how the scripts act as that mate in the task store.
 
 ## Harness support
 

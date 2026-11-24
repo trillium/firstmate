@@ -18,8 +18,11 @@
 # first checks the bead is a complete brief and refuses before touching it
 # otherwise, then claims it atomically with one guarded update (assignee set
 # and status in_progress only while it is still open and unassigned), so two
-# claimers cannot both win and the loser is told so. The assignee is --as, else
-# FM_WORKHORSE_MATE, else workhorse-mate. It then scaffolds the worker brief
+# claimers cannot both win and the loser is told so. The assignee is this
+# mate's id, resolved as bin/fm-workhorse-lib.sh's MATE IDENTITY section states
+# (--as names it explicitly), and the claim is written to the store as that
+# same actor, so the mate that claimed a bead is the one
+# bin/fm-workhorse-close.sh lets close it. It then scaffolds the worker brief
 # with bin/fm-brief.sh for the bead's project and delivery mode and fills the
 # brief's `## Captain's intent` from the bead's intent and its `## Firstmate
 # spec` from the bead's spec, out of scope, definition of done, evidence
@@ -99,20 +102,20 @@ cmd_list() {
 }
 
 release_claim() {  # <bead-id> <mate>
-  fm_workhorse_task update "$1" --if-assignee "$2" --assignee '' --status open >/dev/null 2>&1
+  fm_workhorse_task_as "$2" update "$1" --if-assignee "$2" --assignee '' --status open >/dev/null 2>&1
 }
 
 cmd_claim() {
-  local bead='' mate=${FM_WORKHORSE_MATE:-workhorse-mate} json rec desc rc
+  local bead='' as='' mate json rec desc rc
   while [ "$#" -gt 0 ]; do
     case "$1" in
-      --as) [ "$#" -ge 2 ] || refuse "--as needs a mate id"; mate=$2; shift 2 ;;
+      --as) [ "$#" -ge 2 ] && [ -n "$2" ] || refuse "--as needs a mate id"; as=$2; shift 2 ;;
       -*) refuse "unknown argument: $1" ;;
       *) [ -z "$bead" ] || refuse "only one bead id may be claimed at a time"; bead=$1; shift ;;
     esac
   done
-  printf '%s' "$mate" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || refuse "--as '$mate' is not a valid mate id"
   [ -n "${FM_HOME:-}" ] || refuse "set FM_HOME to the workhorse mate's home; the brief is written under its data/"
+  mate=$(fm_workhorse_mate_id "$FM_HOME" "$as") || exit 2
   fm_workhorse_store_check || exit 1
 
   if [ -z "$bead" ]; then
@@ -127,7 +130,7 @@ cmd_claim() {
   brief_complete "$desc" || refuse "bead $bead is not a complete brief (a section, evidence kind, mode, yolo, or project is missing); ask the filer to re-file it through bin/fm-workhorse-file.sh"
 
   rc=0
-  fm_workhorse_task update "$bead" --if-assignee '' --if-status open --assignee "$mate" --status in_progress >/dev/null 2>&1 || rc=$?
+  fm_workhorse_task_as "$mate" update "$bead" --if-assignee '' --if-status open --assignee "$mate" --status in_progress >/dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 13 ]; then
     echo "fm-workhorse-claim: bead $bead was claimed by someone else first; nothing changed" >&2
     exit 5

@@ -7,6 +7,10 @@
 # unrelated evidence, an unclaimed or already closed bead, an unlabelled or
 # evidence-less bead, a bad id, an absent store - each of which must write
 # nothing to the bead. A comment that lands before a failed close is reported.
+# The close acts as the mate that claimed the bead with no actor exported by
+# hand: the default mate, and a mate whose id comes from --as,
+# FM_WORKHORSE_MATE, or the home's config/workhorse-mate; a bead another mate
+# claimed is refused before anything is written.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -27,8 +31,12 @@ bead_field() {  # <bead-id> <jq-field>
   jq -r --arg id "$1" ".[] | select(.id == \$id) | $2" "$WH_STORE/store.json"
 }
 
-claim_directly() {  # <bead-id>
-  BEADS_DIR="$WH_STORE" task update "$1" --if-assignee '' --assignee bench-mate --status in_progress
+claim_directly() {  # <bead-id> [<mate-id>] - default: the default mate
+  BEADS_DIR="$WH_STORE" task update "$1" --if-assignee '' --assignee "${2:-workhorse-mate}" --status in_progress
+}
+
+report_bead() {  # <title> - file a bead that closes on a report path, print its id
+  wh_file_no_evidence --title "$1" --evidence "report:the written findings report" 2>/dev/null
 }
 
 # expect_untouched <label> <bead-id>: nothing written, bead still claimed.
@@ -93,7 +101,7 @@ test_refuses_unclaimed_unlabelled_evidenceless_and_bad_ids() {
   open_bead=$(wh_file_valid --title "Bead that nobody has claimed yet" 2>/dev/null)
   plain=$(wh_seed "An ordinary bead without the label" "fleet:firstmate" "body")
   legacy=$(wh_seed "A legacy one-line workhorse bead" "workhorse")
-  BEADS_DIR="$WH_STORE" task update "$legacy" --if-assignee '' --assignee bench-mate --status in_progress
+  claim_directly "$legacy"
 
   rc=0; out=$(close "$open_bead" --pr "$PR_URL" --command-output "all tests passed ok" 2>&1) || rc=$?
   expect_code 2 "$rc" "closing an unclaimed bead" "$out"
@@ -141,7 +149,91 @@ test_closes_with_the_named_evidence_and_records_it() {
   reason=$(bead_field "$PR_CMD_BEAD" .close_reason)
   assert_contains "$reason" "Evidence supplied:" "the close reason says evidence was supplied"
   assert_contains "$reason" "PR $PR_URL" "the close reason names the PR"
+  assert_equals "workhorse-mate" "$(bead_field "$PR_CMD_BEAD" .closed_by)" "the close is written as the default mate"
+  assert_equals "workhorse-mate" "$(bead_field "$PR_CMD_BEAD" '.comment_authors[0]')" "the evidence comment is written as the default mate"
   pass "close with the named evidence comments it, closes with a reason, and names the answer-to mate"
+}
+
+test_ambient_actor_never_decides_who_closes() {
+  local bead out
+  printf 'findings\n' >"$TMP_ROOT/findings.md"
+  bead=$(report_bead "Bead closed under a foreign ambient actor")
+  claim_directly "$bead"
+  out=$(BEADS_ACTOR=someone-else BD_ACTOR=another-one close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) \
+    || fail "an ambient store actor must not stop the claiming mate's close: $out"
+  assert_equals "closed" "$(bead_field "$bead" .status)" "the bead is closed"
+  assert_equals "workhorse-mate" "$(bead_field "$bead" .closed_by)" "the close is written as the mate, not the ambient actor"
+  pass "close acts as the mate even when BEADS_ACTOR and BD_ACTOR name someone else"
+}
+
+test_non_default_mate_closes_from_each_identity_source() {
+  local bead out home
+  printf 'findings\n' >"$TMP_ROOT/findings.md"
+
+  bead=$(report_bead "Bead for a mate named by the environment")
+  claim_directly "$bead" workhorse-east
+  out=$(FM_WORKHORSE_MATE=workhorse-east close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) \
+    || fail "FM_WORKHORSE_MATE alone should let that mate close: $out"
+  assert_equals "workhorse-east" "$(bead_field "$bead" .closed_by)" "FM_WORKHORSE_MATE names the closing mate"
+
+  bead=$(report_bead "Bead for a mate named by the flag")
+  claim_directly "$bead" workhorse-flag
+  out=$(FM_WORKHORSE_MATE=workhorse-east close "$bead" --report "$TMP_ROOT/findings.md" --as workhorse-flag 2>&1) \
+    || fail "--as should name the closing mate: $out"
+  assert_equals "workhorse-flag" "$(bead_field "$bead" .closed_by)" "--as wins over FM_WORKHORSE_MATE"
+
+  home=$(wh_mate_home configured-home some-secondmate workhorse-configured)
+  bead=$(report_bead "Bead for a mate named by its home config")
+  claim_directly "$bead" workhorse-configured
+  out=$(FM_HOME="$home" close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) \
+    || fail "config/workhorse-mate should name the closing mate: $out"
+  assert_equals "workhorse-configured" "$(bead_field "$bead" .closed_by)" "the home's config names the closing mate"
+
+  home=$(wh_mate_home marked-home some-secondmate)
+  bead=$(report_bead "Bead closed from a seeded home with no config")
+  claim_directly "$bead"
+  out=$(FM_HOME="$home" close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) \
+    || fail "a seeded home with no config should still close as the default mate: $out"
+  assert_equals "workhorse-mate" "$(bead_field "$bead" .closed_by)" "a home's secondmate marker never renames the mate"
+  pass "a mate whose id is not the default closes via --as, FM_WORKHORSE_MATE, or home config, and the default is unchanged otherwise"
+}
+
+test_claim_then_close_as_a_second_workhorse_with_nothing_exported() {
+  local home bead out
+  printf 'findings\n' >"$TMP_ROOT/findings.md"
+  home=$(wh_mate_home second-workhorse some-secondmate workhorse-m2)
+  bead=$(report_bead "Bead a second workhorse claims and closes")
+  out=$(cd "$WH_DECOY" && FM_HOME="$home" "$ROOT/bin/fm-workhorse-claim.sh" claim "$bead" 2>&1) \
+    || fail "the second workhorse should claim from its own home: $out"
+  assert_contains "$out" "claimed $bead as workhorse-m2" "the claim uses the id the home's config names"
+  out=$(FM_HOME="$home" close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) \
+    || fail "the second workhorse should close what it claimed: $out"
+  assert_equals "closed" "$(bead_field "$bead" .status)" "the bead is closed"
+  assert_equals "workhorse-m2" "$(bead_field "$bead" .closed_by)" "the close is written as the second workhorse"
+  pass "a second workhorse claims and closes from its configured home with no identity or actor exported"
+}
+
+test_refuses_a_bead_another_mate_claimed() {
+  local bead out rc=0 home
+  printf 'findings\n' >"$TMP_ROOT/findings.md"
+  bead=$(report_bead "Bead claimed by a different workhorse")
+  claim_directly "$bead" workhorse-other
+  out=$(close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) || rc=$?
+  expect_code 2 "$rc" "closing another mate's bead as the default mate" "$out"
+  assert_contains "$out" "claimed by 'workhorse-other', not by this mate 'workhorse-mate'" "both ids are named"
+  assert_contains "$out" "--as, FM_WORKHORSE_MATE, or config/workhorse-mate" "the ways to name the claiming mate are given"
+  expect_untouched "another mate's bead" "$bead"
+
+  rc=0; out=$(close "$bead" --report "$TMP_ROOT/findings.md" --as "bad mate" 2>&1) || rc=$?
+  expect_code 2 "$rc" "an invalid --as" "$out"
+  assert_contains "$out" "is not a valid workhorse mate id" "the bad id is named"
+  home=$(wh_mate_home blank-config-home)
+  printf '\n' >"$home/config/workhorse-mate"
+  rc=0; out=$(FM_HOME="$home" close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) || rc=$?
+  expect_code 2 "$rc" "a config file with no id" "$out"
+  assert_contains "$out" "names no workhorse mate id" "the empty config is named rather than skipped"
+  expect_untouched "an unresolvable mate id" "$bead"
+  pass "close refuses a bead another mate claimed, and an invalid or empty mate id, writing nothing"
 }
 
 test_report_evidence_and_extra_kinds() {
@@ -185,6 +277,10 @@ fm_test_run \
   test_refuses_malformed_evidence \
   test_refuses_unclaimed_unlabelled_evidenceless_and_bad_ids \
   test_closes_with_the_named_evidence_and_records_it \
+  test_ambient_actor_never_decides_who_closes \
+  test_non_default_mate_closes_from_each_identity_source \
+  test_claim_then_close_as_a_second_workhorse_with_nothing_exported \
+  test_refuses_a_bead_another_mate_claimed \
   test_report_evidence_and_extra_kinds \
   test_closed_bead_cannot_be_closed_again \
   test_store_failures_are_reported \
