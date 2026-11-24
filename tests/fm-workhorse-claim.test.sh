@@ -174,6 +174,18 @@ test_store_outage_is_a_store_failure_not_a_missing_bead() {
   pass "a store outage exits 1 with the store's error, while an absent bead exits 2"
 }
 
+test_refuses_a_task_cli_that_does_not_reach_the_pinned_store() {
+  local id out rc=0
+  id=$(file_bead "A brief behind a wrapper that ignores the pin")
+  out=$(wh_ignoring_wrapper claim list 2>&1) || rc=$?
+  wh_expect_wrapper_refusal "list through a wrapper that ignores the pin" "$rc" "$out"
+  rc=0; out=$(wh_ignoring_wrapper claim claim "$id" 2>&1) || rc=$?
+  wh_expect_wrapper_refusal "claim through a wrapper that ignores the pin" "$rc" "$out"
+  assert_equals "open" "$(bead_field "$id" .status)" "the bead in the pinned store is unchanged"
+  assert_absent "$WH_HOME/data/wh-$id" "no brief is scaffolded"
+  pass "a task wrapper that ignores the pin is refused before anything is listed or claimed"
+}
+
 # claim_from <home> <args...> - claim with FM_HOME naming <home>.
 claim_from() {
   local home=$1
@@ -247,6 +259,7 @@ fm_test_run \
   test_lost_race_exits_5_and_other_failures_exit_1 \
   test_scaffold_failure_releases_the_claim \
   test_store_outage_is_a_store_failure_not_a_missing_bead \
+  test_refuses_a_task_cli_that_does_not_reach_the_pinned_store \
   test_mate_identity_resolves_in_order \
   test_unusable_mate_ids_are_refused \
   test_every_call_was_pinned_to_the_task_store

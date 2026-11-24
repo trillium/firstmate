@@ -13,6 +13,13 @@
 # to $HOME/data/tasks/.beads; FM_WORKHORSE_BEADS_DIR overrides it for a host
 # whose task store lives elsewhere. A pinned directory that does not exist is
 # refused rather than silently falling through to another store.
+# Exporting BEADS_DIR is a request, not proof: a generated `task` wrapper may
+# set BEADS_DIR itself and so ignore the caller's. fm_workhorse_store_check
+# therefore asks `task where --json`, through the same pinned call every other
+# store call uses, which store it really reaches, and refuses when that is not
+# the pinned directory or cannot be learned. So FM_WORKHORSE_BEADS_DIR can
+# only name the store the `task` on PATH reaches; pointing it anywhere else is
+# a refusal before anything is read or written, never a write to another store.
 #
 # MATE IDENTITY. One id names the workhorse mate: the fm-send target a filer
 # rings, the assignee a claim sets, and the store actor a claim and a close
@@ -50,9 +57,15 @@ fm_workhorse_beads_dir() {
   printf '%s\n' "${FM_WORKHORSE_BEADS_DIR:-${HOME:-}/data/tasks/.beads}"
 }
 
-# Fail unless the pinned store exists; prints the refusal and returns 1.
+# Print <dir> with symlinks resolved, or unchanged when it cannot be entered.
+fm_workhorse_physical_dir() {  # <dir>
+  (cd "$1" 2>/dev/null && pwd -P) || printf '%s\n' "$1"
+}
+
+# Fail unless the pinned store exists and is the store `task` really reaches;
+# prints the refusal and returns 1.
 fm_workhorse_store_check() {
-  local dir
+  local dir reached
   dir=$(fm_workhorse_beads_dir)
   case "$dir" in
     /*) ;;
@@ -64,6 +77,15 @@ fm_workhorse_store_check() {
   }
   command -v task >/dev/null 2>&1 || {
     echo "error: the task store CLI 'task' is not on PATH" >&2
+    return 1
+  }
+  reached=$(fm_workhorse_task where --json 2>/dev/null | jq -r '.path // empty' 2>/dev/null) || reached=
+  [ -n "$reached" ] || {
+    echo "error: 'task where --json' did not say which store it reaches, so the pinned task store $dir is unproven; refusing to read or write a store nobody chose" >&2
+    return 1
+  }
+  [ "$(fm_workhorse_physical_dir "$reached")" = "$(fm_workhorse_physical_dir "$dir")" ] || {
+    echo "error: the 'task' on PATH reaches $reached, not the pinned task store $dir (it does not honor the caller's BEADS_DIR); nothing was read or written. Unset FM_WORKHORSE_BEADS_DIR or point it at the store 'task' reaches" >&2
     return 1
   }
 }

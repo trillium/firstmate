@@ -280,6 +280,16 @@ test_store_outage_is_a_store_failure_not_a_missing_bead() {
   pass "a store outage exits 1 with the store's error, while an absent bead exits 2"
 }
 
+test_refuses_a_task_cli_that_does_not_reach_the_pinned_store() {
+  local bead out rc=0
+  bead=$(report_bead "Bead behind a wrapper that ignores the pin")
+  claim_directly "$bead"
+  out=$(wh_ignoring_wrapper close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) || rc=$?
+  wh_expect_wrapper_refusal "a wrapper that ignores the pin" "$rc" "$out"
+  expect_untouched "a wrapper that ignores the pin" "$bead"
+  pass "a task wrapper that ignores the pin is refused before anything is written or closed"
+}
+
 test_store_is_pinned() {
   assert_not_contains "$(cut -d'|' -f1,2 "$WH_LOG" | sort -u)" "$WH_DECOY" "no call used the caller's cwd or its .beads"
   assert_equals "0" "$(wh_store_count "$WH_DECOY/.beads")" "the decoy store stayed empty"
@@ -299,4 +309,5 @@ fm_test_run \
   test_closed_bead_cannot_be_closed_again \
   test_store_failures_are_reported \
   test_store_outage_is_a_store_failure_not_a_missing_bead \
+  test_refuses_a_task_cli_that_does_not_reach_the_pinned_store \
   test_store_is_pinned

@@ -5,7 +5,8 @@
 # the caller's cwd), always through `task` with BEADS_DIR pinned and the cwd
 # moved off the caller's tree; the full-brief body, label, and filing-mate
 # record; the ring after filing and the exit when it is unconfirmed; and every
-# refusal path, each of which must file nothing.
+# refusal path, each of which must file nothing, including a `task` wrapper
+# that ignores the pin and reaches another store.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -86,6 +87,20 @@ test_refuses_when_the_pinned_store_is_missing() {
   pass "an absent pinned store is refused rather than replaced by the cwd's store"
 }
 
+test_refuses_a_task_cli_that_does_not_reach_the_pinned_store() {
+  local out rc=0
+  : >"$WH_SEND_LOG"
+  out=$(wh_ignoring_wrapper wh_file_valid 2>&1) || rc=$?
+  wh_expect_wrapper_refusal "a wrapper that ignores the pin" "$rc" "$out"
+  assert_equals "0" "$(wh_store_count "$WH_STORE")" "nothing is filed in the pinned store either"
+  rc=0; out=$(FAKE_WHERE_RC=1 wh_file_valid 2>&1) || rc=$?
+  expect_code 1 "$rc" "a task CLI that cannot say which store it reaches" "$out"
+  assert_contains "$out" "unproven" "the unproven store is named"
+  assert_equals "0" "$(wh_store_count "$WH_STORE")" "an unproven store is not written"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "neither refusal rings anyone"
+  pass "a task CLI that ignores the pin, or cannot prove its store, is refused with nothing filed anywhere"
+}
+
 test_files_a_full_brief_in_the_pinned_store() {
   local out desc heading
   out=$(wh_file_valid 2>"$TMP_ROOT/err") || fail "a valid request should file: $(cat "$TMP_ROOT/err")"
@@ -160,6 +175,7 @@ fm_test_run \
   test_refuses_empty_vague_and_placeholder_sections \
   test_refuses_missing_or_bad_evidence_mode_yolo_project_and_mate \
   test_refuses_when_the_pinned_store_is_missing \
+  test_refuses_a_task_cli_that_does_not_reach_the_pinned_store \
   test_files_a_full_brief_in_the_pinned_store \
   test_store_is_pinned_from_a_cwd_with_a_different_beads \
   test_rings_the_workhorse_after_filing \

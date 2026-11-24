@@ -137,6 +137,15 @@ test_store_outage_is_a_store_failure_not_a_missing_bead() {
   pass "a store outage exits 1 with the store's error, while an absent bead exits 2"
 }
 
+test_refuses_a_task_cli_that_does_not_reach_the_pinned_store() {
+  local out rc=0
+  : >"$WH_SEND_LOG"
+  out=$(wh_ignoring_wrapper ring "$WORK_BEAD" 2>&1) || rc=$?
+  wh_expect_wrapper_refusal "a wrapper that ignores the pin" "$rc" "$out"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "nothing is rung for a bead read from an unproven store"
+  pass "a task wrapper that ignores the pin is refused before the bead is read or the mate rung"
+}
+
 test_reads_the_pinned_store_from_a_foreign_cwd() {
   assert_not_contains "$(cut -d'|' -f1,2 "$WH_LOG" | sort -u)" "$WH_DECOY" "no store call used the caller's cwd or its .beads"
   assert_contains "$(cut -d'|' -f2 "$WH_LOG" | sort -u)" "$WH_STORE" "calls carried the pinned BEADS_DIR"
@@ -150,4 +159,5 @@ fm_test_run \
   test_unconfirmed_delivery_exits_3_with_the_cause \
   test_refusals_ring_nothing \
   test_store_outage_is_a_store_failure_not_a_missing_bead \
+  test_refuses_a_task_cli_that_does_not_reach_the_pinned_store \
   test_reads_the_pinned_store_from_a_foreign_cwd

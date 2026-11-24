@@ -16,13 +16,16 @@
 # It also keeps the real store's two answers the scripts tell apart: `show` of
 # an absent bead exits 1 exactly as an unreachable store does, while
 # `list --id` answers `[]` from a store that is up. FAKE_STORE_DOWN=1 makes
-# every call fail as an unreachable store.
+# every call fail as an unreachable store. `where --json` reports the store a
+# call reached; FAKE_TASK_FIXED_STORE=<dir> turns the fake into a wrapper that
+# ignores the caller's BEADS_DIR, and FAKE_WHERE_RC makes `where` fail.
 #
 # wh_world <root> sets: WH_STORE (pinned .beads dir), WH_DECOY (decoy cwd that
 # holds its own .beads), WH_FAKEBIN, WH_BIN (isolated script copy), WH_LOG
 # (task call log), WH_SEND_LOG (fake fm-send call log), WH_HOME (a fake mate
-# home that records no mate identity). The fake fm-send exits WH_SEND_RC
-# (default 0).
+# home that records no mate identity), WH_WRAPPER_STORE and WH_WRAPPER_LOG (the
+# store and call log wh_ignoring_wrapper uses). The fake fm-send exits
+# WH_SEND_RC (default 0).
 
 wh_world() {  # <root>
   local root=$1
@@ -33,22 +36,35 @@ wh_world() {  # <root>
   WH_LOG="$root/task-calls.log"
   WH_SEND_LOG="$root/send-calls.log"
   WH_HOME="$root/mate-home"
-  mkdir -p "$WH_STORE" "$WH_DECOY/.beads" "$WH_FAKEBIN" "$WH_BIN" "$WH_HOME/data" "$WH_HOME/state" "$WH_HOME/config"
+  WH_WRAPPER_STORE="$root/wrapper-store/.beads"
+  WH_WRAPPER_LOG="$root/wrapper-calls.log"
+  mkdir -p "$WH_STORE" "$WH_DECOY/.beads" "$WH_WRAPPER_STORE" "$WH_FAKEBIN" "$WH_BIN" "$WH_HOME/data" "$WH_HOME/state" "$WH_HOME/config"
   printf '[]\n' >"$WH_STORE/store.json"
   printf '[]\n' >"$WH_DECOY/.beads/store.json"
+  printf '[]\n' >"$WH_WRAPPER_STORE/store.json"
   : >"$WH_LOG"
+  : >"$WH_WRAPPER_LOG"
   : >"$WH_SEND_LOG"
 
   cat >"$WH_FAKEBIN/task" <<'SH'
 #!/usr/bin/env bash
 # Fake `task`: beads live in $BEADS_DIR/store.json.
 set -eu
+# FAKE_TASK_FIXED_STORE makes this a wrapper that sets BEADS_DIR itself, as a
+# generated one does, so the caller's pin is ignored.
+[ -z "${FAKE_TASK_FIXED_STORE:-}" ] || BEADS_DIR=$FAKE_TASK_FIXED_STORE
 store="${BEADS_DIR:?BEADS_DIR unset}/store.json"
 actor=${BEADS_ACTOR:-${BD_ACTOR:-ambient-user}}
 [ -f "$store" ] || printf '[]\n' >"$store"
 printf '%s|%s|%s\n' "$PWD" "$BEADS_DIR" "$(printf '%s' "$*" | tr '\n' ' ')" >>"$FAKE_TASK_LOG"
 cmd=$1
 shift
+if [ "$cmd" = where ]; then
+  # FAKE_WHERE_RC makes `where` itself fail, as a CLI without it would.
+  [ -z "${FAKE_WHERE_RC:-}" ] || exit "$FAKE_WHERE_RC"
+  jq -n --arg p "$BEADS_DIR" '{path: $p, prefix: "task", schema_version: 1}'
+  exit 0
+fi
 # FAKE_STORE_DOWN makes every store call fail the way an unreachable store
 # does: exit 1 with the store's own error, for reads and writes alike.
 if [ -n "${FAKE_STORE_DOWN:-}" ]; then
@@ -198,6 +214,24 @@ wh_mate_home() {
   [ -z "${2:-}" ] || printf '%s\n' "$2" >"$home/.fm-secondmate-home"
   [ -z "${3:-}" ] || printf '%s\n' "$3" >"$home/config/workhorse-mate"
   printf '%s\n' "$home"
+}
+
+# wh_ignoring_wrapper <command...> - run <command> with the fake `task` acting
+# as a wrapper that ignores the caller's BEADS_DIR and always reaches
+# WH_WRAPPER_STORE; those calls are logged to WH_WRAPPER_LOG, apart from WH_LOG.
+wh_ignoring_wrapper() {
+  FAKE_TASK_FIXED_STORE="$WH_WRAPPER_STORE" FAKE_TASK_LOG="$WH_WRAPPER_LOG" "$@"
+}
+
+# wh_expect_wrapper_refusal <label> <rc> <output> - the refusal a script must
+# give under wh_ignoring_wrapper: exit 1 naming both stores, with no store call
+# beyond the `where` that proved the mismatch and nothing in the store reached.
+wh_expect_wrapper_refusal() {
+  expect_code 1 "$2" "$1" "$3"
+  assert_contains "$3" "does not honor the caller's BEADS_DIR" "$1 names the ignored pin"
+  assert_contains "$3" "reaches $WH_WRAPPER_STORE, not the pinned task store $WH_STORE" "$1 names both stores"
+  assert_equals "" "$(cut -d'|' -f3 "$WH_WRAPPER_LOG" | grep -v '^where --json$' || true)" "$1 made no store call beyond the proof"
+  assert_equals "0" "$(wh_store_count "$WH_WRAPPER_STORE")" "$1 wrote nothing to the store the wrapper reaches"
 }
 
 # wh_store_count <beads-dir>
