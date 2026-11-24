@@ -3523,7 +3523,7 @@ The runner proves exactly one durability boundary: output that reached the runne
 The spoken interface in [`docs/voice-relay.md`](voice-relay.md) and the model-backed subcommands of `bin/fm-inbox.sh` reach a paid API in a named account, so no region, model id or AWS profile is shipped as a tracked default.
 Each is one line in a local, gitignored `config/` file, with an environment variable that overrides it for a single run, and a missing required value refuses with the path to write rather than falling back to a value that belongs to another home.
 
-That configuration is the whole opt-in: an unconfigured home cannot start the relay and cannot run `fm-inbox.sh say` or `ask`, while `note`, `announce`, `reply`, `receipts`, `ready`, `status`, `list` and `drain` need no configuration at all because they make no model call.
+That configuration is the whole opt-in: an unconfigured home cannot start the relay and cannot run `fm-inbox.sh say` or `ask`, while `note`, `announce`, `reply`, `receipts`, `ready`, `status`, `list`, `drain` and `claim` need no configuration at all because they make no model call.
 The voice handover depends on `note`, so it keeps working in a home that has configured nothing.
 
 | File | Environment | Holds |
@@ -3538,6 +3538,20 @@ The voice handover depends on `note`, so it keeps working in a home that has con
 | `config/inbox-stt-model` | `FM_INBOX_STT_MODEL` | Speech-to-text model id, required by `fm-inbox.sh say`. |
 | `config/inbox-ask-model` | `FM_INBOX_ASK_MODEL` | Side-question model id, required by `fm-inbox.sh ask`. |
 | `config/inbox-profile` | `FM_INBOX_PROFILE` | AWS profile for those two calls; absent, or an explicitly empty variable, means whatever credentials are already in the environment. |
+| `config/inbox-shared-repo` | `FM_INBOX_SHARED_REPO` | Git URL or path of the shared captain inbox repository; absent, or an explicitly empty variable, keeps the inbox local to this home. |
+| `config/inbox-shared-peer` | `FM_INBOX_SHARED_PEER` | This home's name in that repository, optional, `<short-host>-<home-directory-name>` when unset. |
+
+**Shared captain inbox**
+
+Several homes that serve one captain can share one captain inbox through a git repository they can all push to, so one inbox item is acted on by exactly one home.
+It is off until `config/inbox-shared-repo` names that repository, and with it off `bin/fm-inbox.sh` behaves and prints exactly as it does without the feature and runs no git command.
+With it on, each note is mirrored into the repository, a home claims a note with `fm-inbox.sh claim <id>` before acting on it, and the claim is a compare-and-swap on that note's ref, so of any set of homes racing for one note exactly one wins and the rest are told which home holds it.
+Acknowledging a note records it as handled in the repository.
+A note captured with a request id is one shared item across homes, so two homes that capture the same upstream item, such as one brain inbox entry noted with `--request-id brain:<entry-id>`, converge on it rather than both acting.
+The repository receives the note records the local inbox already holds, plus a peer name, a time, and the local note id for each claim and handled record.
+An unreachable repository never loses or blocks a local note or acknowledgement; the home's own inbox stays authoritative and `fm-inbox.sh shared sync` retries the shared step later.
+Removing the setting is the whole reversal: each home falls back to its own inbox.
+The script header owns the item layout, exit codes, and output lines.
 
 **How configuration files are parsed**
 
@@ -3809,6 +3823,9 @@ FM_INBOX_REGION=        # overrides config/inbox-region for fm-inbox.sh say and 
 FM_INBOX_STT_MODEL=     # overrides config/inbox-stt-model for fm-inbox.sh say
 FM_INBOX_ASK_MODEL=     # overrides config/inbox-ask-model for fm-inbox.sh ask
 FM_INBOX_PROFILE=       # overrides config/inbox-profile; explicitly empty forces ambient credentials
+FM_INBOX_SHARED_REPO=   # overrides config/inbox-shared-repo; explicitly empty keeps the captain inbox local for this run
+FM_INBOX_SHARED_PEER=   # overrides config/inbox-shared-peer
+FM_INBOX_SHARED_TIMEOUT_SECS=20 # bound on each shared-inbox network git call
 ```
 
 `FM_WEDGE_MAX_ESCALATIONS` bounds wedge escalations, not detection, so while its markers stand the dead-endpoint report is still consulted ahead of the short-circuit and reports a proven-gone endpoint exactly once per incarnation.

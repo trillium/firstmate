@@ -6,13 +6,18 @@
 # announced state of notes that predate the marker, bounded receipts JSON with
 # omission disclosure, the reply cursor's strict order, and the readiness
 # projection's model-aware verdict and unknown path. Human note/list/drain
-# behaviour stays unchanged when the new flags are omitted.
+# behaviour stays unchanged when the new flags are omitted. The opt-in shared
+# captain inbox is proven against a local bare repository: byte-identical
+# behaviour when off, mirroring, claim, double-claim refusal under a real race,
+# handled as a commit, and retry after the repository was unreachable.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 TMP_ROOT=$(fm_test_tmproot fm-inbox)
+# The shared captain inbox is opt-in; an operator's own setting must not leak in.
+unset FM_INBOX_SHARED_REPO FM_INBOX_SHARED_PEER FM_INBOX_SHARED_TIMEOUT_SECS
 INBOX_BIN="$ROOT/bin/fm-inbox.sh"
 LOCK_BIN="$ROOT/bin/fm-lock.sh"
 
@@ -691,3 +696,257 @@ repaired=$(run_inbox "$home" announce --json "$slow_id") \
 assert_equals "True" "$(printf '%s' "$repaired" | json_get announced)" "announce repairs the overrun note"
 assert_equals "1" "$(count_wakes "$home")" "exactly one wake row exists after the repair"
 pass "a slow announcer cannot hold the wake-queue lock past its bound"
+
+# --- shared captain inbox --------------------------------------------------------
+
+run_peer() {  # <home> <peer> <args>...
+  local home=$1 peer=$2
+  shift 2
+  FM_INBOX_SHARED_PEER="$peer" run_inbox "$home" "$@"
+}
+
+ref_tip() {  # <bare-repo> <ref>
+  git --git-dir="$1" rev-parse --verify -q "$2" || true
+}
+
+shared_file() {  # <bare-repo> <ref> <path>
+  git --git-dir="$1" cat-file blob "$2:$3" 2>/dev/null || true
+}
+
+wake_reason() {  # <home> <note-id>
+  awk -F '\t' -v k="inbox:$2" '$4 == k { print $5 }' "$1/state/.wake-queue"
+}
+
+# Off: with the setting absent, or explicitly emptied over a configured repo,
+# every subcommand prints exactly what it did before and no git command runs.
+git_spy="$TMP_ROOT/git-spy"
+mkdir -p "$git_spy"
+cat >"$git_spy/git" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >>"$FM_TEST_GIT_SPY_LOG"
+exit 97
+SH
+chmod +x "$git_spy/git"
+for variant in absent emptied; do
+  home=$(make_home "shared-off-$variant")
+  spy_log="$TMP_ROOT/git-spy-$variant.log"
+  : >"$spy_log"
+  if [ "$variant" = emptied ]; then
+    printf '%s\n' "$TMP_ROOT/never-touched.git" >"$home/config/inbox-shared-repo"
+  fi
+  off() {
+    if [ "$variant" = emptied ]; then
+      PATH="$git_spy:$PATH" FM_TEST_GIT_SPY_LOG="$spy_log" FM_INBOX_SHARED_REPO='' run_inbox "$home" "$@"
+    else
+      PATH="$git_spy:$PATH" FM_TEST_GIT_SPY_LOG="$spy_log" run_inbox "$home" "$@"
+    fi
+  }
+  out=$(off note "hello off") || fail "$variant: note should succeed"
+  off_id=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+  assert_equals "queued $off_id
+  hello off
+  firstmate will pick this up at its next check." "$out" "$variant: note output is unchanged"
+  assert_equals "check: captain inbox note $off_id - hello off" "$(wake_reason "$home" "$off_id")" \
+    "$variant: the wake text is unchanged"
+  out=$(off note --request-id off-1 "second") || fail "$variant: request-id note should succeed"
+  off_id2=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+  assert_equals "queued $off_id2
+  second
+  firstmate will pick this up at its next check." "$out" "$variant: request-id note output is unchanged"
+  expected_list=""
+  for listed_id in $(off list --ids); do
+    if [ "$listed_id" = "$off_id" ]; then listed_body="hello off"; else listed_body=second; fi
+    expected_list="$expected_list$listed_id
+    $listed_body
+"
+  done
+  expected_list=${expected_list%$'\n'}
+  out=$(off list) || fail "$variant: list should succeed"
+  assert_equals "$expected_list" "$out" "$variant: list output is unchanged"
+  out=$(off drain) || fail "$variant: drain should succeed"
+  assert_equals "$expected_list
+
+Ack with: fm-inbox.sh drain --ack <id>..." "$out" "$variant: drain output is unchanged"
+  out=$(off drain --ack "$off_id" "$off_id") || fail "$variant: drain --ack should succeed"
+  assert_equals "acked $off_id
+already-acked $off_id" "$out" "$variant: drain --ack output is unchanged"
+  out=$(off claim "$off_id2") || fail "$variant: claim is a no-op success without a shared inbox"
+  assert_equals "claimed $off_id2 (no shared inbox configured)" "$out" "$variant: claim says the inbox is local"
+  assert_absent "$home/state/inbox/.shared" "$variant: no shared state is created"
+  assert_equals "" "$(cat "$spy_log")" "$variant: no git command runs"
+done
+pass "with the shared inbox off, output is byte-for-byte unchanged and no git command runs"
+
+# On: two homes share one bare repository.
+fleet="$TMP_ROOT/fleet.git"
+git init -q --bare "$fleet"
+home_a=$(make_home shared-a)
+home_b=$(make_home shared-b)
+printf '# shared captain inbox\n%s\n' "$fleet" >"$home_a/config/inbox-shared-repo"
+printf '%s\n' "$fleet" >"$home_b/config/inbox-shared-repo"
+
+out=$(run_peer "$home_a" peer-a note --request-id brain:inbox-42 "look at the thing") \
+  || fail "shared note should succeed"
+id_a=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+assert_equals "queued $id_a
+  look at the thing
+  firstmate will pick this up at its next check." "$out" "a mirrored note prints the usual lines"
+ref=refs/inbox/brain=inbox-42
+tip=$(ref_tip "$fleet" "$ref")
+[ -n "$tip" ] || fail "the note is mirrored to $ref"
+assert_equals "$(cat "$home_a/state/inbox/$id_a.note")" \
+  "$(shared_file "$fleet" "$ref" captain/inbox/brain=inbox-42/note)" \
+  "the mirrored record is the local note file"
+assert_contains "$(wake_reason "$home_a" "$id_a")" "fm-inbox.sh claim $id_a before acting" \
+  "the wake tells firstmate to claim before acting"
+assert_contains "$(run_peer "$home_a" peer-a list)" "run fm-inbox.sh claim <id> before acting" \
+  "the list view tells firstmate to claim before acting"
+assert_not_contains "$(run_peer "$home_a" peer-a list --ids)" "claim" "list --ids stays ids only"
+
+out=$(run_peer "$home_b" peer-b note --request-id brain:inbox-42 "look at the thing") \
+  || fail "the second home's note should succeed"
+id_b=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+assert_equals "$tip" "$(ref_tip "$fleet" "$ref")" "the same request id converges on one shared item"
+pass "a note is mirrored into the shared inbox and two homes converge on one item"
+
+out=$(run_peer "$home_b" peer-b claim "$id_b") || fail "the first claim should win"
+assert_equals "claimed $id_b" "$out" "the first claim wins"
+set +e
+out=$(run_peer "$home_a" peer-a claim "$id_a")
+code=$?
+set -e
+expect_code 4 "$code" "a second home's claim is refused" "$out"
+assert_equals "claimed-elsewhere $id_a by peer-b" "$out" "the refusal names the holder"
+out=$(run_peer "$home_b" peer-b claim "$id_b") || fail "re-claiming one's own item is idempotent"
+assert_equals "claimed $id_b" "$out" "re-claiming one's own item still says claimed"
+assert_equals "peer-b" "$(shared_file "$fleet" "$ref" captain/inbox/brain=inbox-42/claim | sed -n 's/^peer=//p')" \
+  "the shared claim names the winner"
+pass "a claim is a compare-and-swap: the holder keeps it and another home is refused"
+
+out=$(run_peer "$home_b" peer-b drain --ack "$id_b") || fail "the holder's ack should succeed"
+assert_equals "acked $id_b
+shared-handled $id_b" "$out" "the holder's ack records handled"
+assert_equals "handled brain:inbox-42 by peer-b
+claim brain:inbox-42 by peer-b
+mirror brain:inbox-42 from peer-a" "$(git --git-dir="$fleet" log --format=%s "$ref")" \
+  "handled is a commit on the item after its claim and mirror"
+handled_tip=$(ref_tip "$fleet" "$ref")
+out=$(run_peer "$home_a" peer-a drain --ack "$id_a") || fail "the other home's ack should succeed"
+assert_equals "acked $id_a
+shared-held-elsewhere $id_a by peer-b" "$out" "the other home drops its copy without claiming"
+assert_equals "$handled_tip" "$(ref_tip "$fleet" "$ref")" "the other home's ack leaves the item unchanged"
+assert_present "$home_a/state/inbox/handled/$id_a.note" "the other home's local ack still happens"
+pass "handled is a commit by the holder, and another home's ack only drops its local copy"
+
+# A real race: both homes claim the same new item at the same moment; exactly
+# one wins every time and the shared record names that one. A pre-receive pause
+# holds each push after the repository advertised its tip, so both claimers
+# build on the same tip and the loser is refused by the server-side
+# compare-and-swap rather than merely arriving second.
+cat >"$fleet/hooks/pre-receive" <<'SH'
+#!/bin/sh
+sleep 0.5
+SH
+chmod +x "$fleet/hooks/pre-receive"
+for trial in 1 2 3 4 5; do
+  rid="race-$trial"
+  ra=$(run_peer "$home_a" peer-a note --request-id "$rid" "race $trial" | awk 'NR == 1 { print $2 }')
+  rb=$(run_peer "$home_b" peer-b note --request-id "$rid" "race $trial" | awk 'NR == 1 { print $2 }')
+  go="$TMP_ROOT/go-$trial"
+  for side in a b; do
+    (
+      while [ ! -e "$go" ]; do sleep 0.01; done
+      code=0
+      if [ "$side" = a ]; then
+        run_peer "$home_a" peer-a claim "$ra" >"$TMP_ROOT/race-$trial-$side.out" 2>&1 || code=$?
+      else
+        run_peer "$home_b" peer-b claim "$rb" >"$TMP_ROOT/race-$trial-$side.out" 2>&1 || code=$?
+      fi
+      printf '%s\n' "$code" >"$TMP_ROOT/race-$trial-$side.code"
+    ) &
+  done
+  : >"$go"
+  wait
+  codes="$(cat "$TMP_ROOT/race-$trial-a.code") $(cat "$TMP_ROOT/race-$trial-b.code")"
+  case "$codes" in
+    "0 4") winner="peer-a" ;;
+    "4 0") winner="peer-b" ;;
+    *) fail "race $trial: expected exactly one winner, got exit codes $codes ($(cat "$TMP_ROOT/race-$trial-a.out" "$TMP_ROOT/race-$trial-b.out"))" ;;
+  esac
+  assert_equals "$winner" \
+    "$(shared_file "$fleet" "refs/inbox/$rid" "captain/inbox/$rid/claim" | sed -n 's/^peer=//p')" \
+    "race $trial: the shared claim names the one winner"
+  assert_equals "1" "$(git --git-dir="$fleet" log --format=%s "refs/inbox/$rid" | grep -c '^claim ')" \
+    "race $trial: exactly one claim commit exists"
+done
+rm -f "$fleet/hooks/pre-receive"
+pass "two homes racing for one note: exactly one claim wins every time"
+
+# Item keys: a note without a request id is its own item, and a request id git
+# rejects as a ref name is hex-encoded yet listed under its own name.
+out=$(run_peer "$home_a" peer-a note "no request id") || fail "plain shared note should succeed"
+plain_id=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+[ -n "$(ref_tip "$fleet" "refs/inbox/peer-a.$plain_id")" ] \
+  || fail "a note without a request id is mirrored as <peer>.<note-id>"
+run_peer "$home_a" peer-a note --request-id 'odd..name' "odd" >/dev/null || fail "odd request id note should succeed"
+[ -n "$(ref_tip "$fleet" "refs/inbox/+6f64642e2e6e616d65")" ] || fail "an invalid ref name is hex-encoded"
+listing=$(run_peer "$home_a" peer-a shared list) || fail "shared list should succeed"
+assert_contains "$listing" "brain:inbox-42 handled peer-b" "shared list shows a handled item"
+assert_contains "$listing" "odd..name open" "shared list decodes a hex-encoded item"
+assert_contains "$listing" "peer-a.$plain_id open" "shared list shows an unclaimed item"
+pass "item keys map one to one onto ref names and back"
+
+# Unreachable: the local note and ack still succeed, the shared step is kept
+# pending, claim refuses to grant anything, and sync finishes the work later.
+home_c=$(make_home shared-c)
+printf '%s\n' "$TMP_ROOT/missing.git" >"$home_c/config/inbox-shared-repo"
+set +e
+out=$(run_peer "$home_c" peer-c note --request-id late-1 "while offline" 2>"$TMP_ROOT/c.err")
+code=$?
+set -e
+expect_code 0 "$code" "a note still succeeds when the shared inbox is unreachable" "$out"
+id_c=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+assert_equals "queued $id_c
+  while offline
+  firstmate will pick this up at its next check." "$out" "an unmirrored note prints the usual lines"
+assert_contains "$(cat "$TMP_ROOT/c.err")" "NOT mirrored" "stderr says the mirror is pending"
+assert_present "$home_c/state/inbox/.shared/pending-mirror/$id_c" "the mirror is kept pending"
+set +e
+out=$(run_peer "$home_c" peer-c claim "$id_c" 2>&1)
+code=$?
+set -e
+expect_code 5 "$code" "claim refuses while the shared inbox is unreachable" "$out"
+assert_contains "$out" "NOT claimed" "the refusal says nothing was claimed"
+out=$(run_peer "$home_c" peer-c drain --ack "$id_c" 2>/dev/null) || fail "a local ack succeeds while unreachable"
+assert_equals "acked $id_c" "$out" "the local ack still happens"
+assert_present "$home_c/state/inbox/.shared/pending-handled/$id_c" "handled is kept pending"
+printf '%s\n' "$fleet" >"$home_c/config/inbox-shared-repo"
+out=$(run_peer "$home_c" peer-c shared sync) || fail "sync should finish the pending steps"
+assert_equals "synced 2, pending 0" "$out" "sync reports both pending steps done"
+assert_equals "handled late-1 by peer-c
+claim late-1 by peer-c
+mirror late-1 from peer-c" "$(git --git-dir="$fleet" log --format=%s refs/inbox/late-1)" \
+  "the late item is mirrored, claimed, and handled in order"
+assert_absent "$home_c/state/inbox/.shared/pending-handled/$id_c" "no pending step remains"
+pass "an unreachable shared inbox never blocks local work, and sync completes it later"
+
+# A shared repository that hangs is cut off at FM_INBOX_SHARED_TIMEOUT_SECS, and
+# the note is still saved, announced, and kept pending for sync.
+home_d=$(make_home shared-hang)
+hang_ssh="$TMP_ROOT/hang-ssh"
+cat >"$hang_ssh" <<'SH'
+#!/bin/sh
+exec sleep 30
+SH
+chmod +x "$hang_ssh"
+printf '%s\n' "ssh://fleet.invalid/fleet.git" >"$home_d/config/inbox-shared-repo"
+started=$(date +%s)
+out=$(GIT_SSH_COMMAND="$hang_ssh" FM_INBOX_SHARED_TIMEOUT_SECS=2 \
+  run_peer "$home_d" peer-d note "hung remote" 2>/dev/null) || fail "a note succeeds when the shared repo hangs"
+elapsed=$(( $(date +%s) - started ))
+[ "$elapsed" -lt 15 ] || fail "a hung shared repo held the note for ${elapsed}s"
+id_d=$(printf '%s\n' "$out" | awk 'NR == 1 { print $2 }')
+assert_contains "$out" "queued $id_d" "the note is queued"
+assert_equals "1" "$(count_wakes "$home_d")" "the note is announced"
+assert_present "$home_d/state/inbox/.shared/pending-mirror/$id_d" "the mirror is kept pending"
+pass "a hung shared repository is cut off at its timeout without blocking the note"
