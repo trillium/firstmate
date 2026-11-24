@@ -2022,3 +2022,50 @@ test_typed_text_on_prompt_row_still_pending() {
 
 test_stray_glyph_over_rule_is_not_pending_input
 test_typed_text_on_prompt_row_still_pending
+
+# --- usage-limit banner beside an empty composer ------------------------------
+# A vendor "you've hit your limit" notice is status text. It must not turn an
+# otherwise empty composer into `unknown`, which made fm-control exit/relaunch
+# refuse an agent that had nothing to lose, while typed input stays pending.
+
+limit_screen() {  # <composer-rows> <banner-above> <banner-below>
+  printf '%s%s%s' "$2" "$1" "$3"
+}
+
+test_limit_banner_with_empty_composer_is_empty() {
+  local caps box rule out banner wrap
+  caps=$(printf 'cursor=0\nstyled=0')
+  rule='──────────────────────────────────────────'
+  box=$'╭──────────╮\n│ ❯        │\n╰──────────╯\n'
+  banner=$'  You\'ve hit your usage limit · resets 3pm (UTC)\n'
+  wrap=$'  ⎿ You\'ve hit your limit · resets 3pm\n  (UTC) · /upgrade to increase your usage limit\n'
+  out=$(fm_composer_classify_screen "$caps" "$(limit_screen "$box" '' "$banner")")
+  [ "$out" = empty ] || fail "bordered empty composer with a limit line below must read empty, got '$out'"
+  out=$(fm_composer_classify_screen "$caps" "$(limit_screen "$box" "$banner" '')")
+  [ "$out" = empty ] || fail "limit line above an empty composer must read empty, got '$out'"
+  out=$(fm_composer_classify_screen "$caps" "$(limit_screen "$box" '' "$wrap")")
+  [ "$out" = empty ] || fail "a wrapped limit notice below an empty composer must read empty, got '$out'"
+  out=$(fm_composer_classify_screen "$caps" "$(printf '%s\n❯ \n%s\n%s' "$rule" "$rule" "$banner")")
+  [ "$out" = empty ] || fail "bare ruled empty composer with a limit line below must read empty, got '$out'"
+  pass "a usage-limit notice beside an empty composer reads empty"
+}
+
+test_limit_banner_never_hides_typed_input() {
+  local caps box out banner
+  caps=$(printf 'cursor=0\nstyled=0')
+  banner=$'  You\'ve hit your usage limit · resets 3pm (UTC)\n'
+  box=$'╭──────────╮\n│ ❯ hello  │\n╰──────────╯\n'
+  out=$(fm_composer_classify_screen "$caps" "$(limit_screen "$box" '' "$banner")")
+  [ "$out" = pending ] || fail "typed input beside a limit notice must read pending, got '$out'"
+  # A limit-looking sentence typed INTO the composer is input, not a notice.
+  box=$'╭──────────────────────────────╮\n│ ❯ you\'ve hit your limit now │\n╰──────────────────────────────╯\n'
+  out=$(fm_composer_classify_screen "$caps" "$box")
+  case "$out" in pending*) ;; *) fail "limit-worded text inside the composer must read pending, got '$out'" ;; esac
+  # Non-limit text below the box keeps the strict unknown verdict.
+  out=$(fm_composer_classify_screen "$caps" "$(limit_screen $'╭──────────╮\n│ ❯        │\n╰──────────╯\n' '' $'  some other footer\n')")
+  [ "$out" = unknown ] || fail "an unrelated trailing row must keep the strict unknown verdict, got '$out'"
+  pass "limit-notice stripping never hides typed input or loosens other shapes"
+}
+
+test_limit_banner_with_empty_composer_is_empty
+test_limit_banner_never_hides_typed_input

@@ -2393,8 +2393,36 @@ _fm_composer_hermes_state() {  # <screen> <styled>
     }'
 }
 
+# fm_composer_strip_limit_banner: blank the rows of a vendor usage-limit notice
+# ("You've hit your limit · resets 3pm", "Quota exceeded ...", "usage limit
+# reached") so a notice sitting beside an otherwise empty composer does not turn
+# the strict shape rules into `unknown`. The notice is status text, not input:
+# it never occupies a composer row, so a row that starts with a box edge or a
+# prompt glyph is never touched. A notice that wraps leaves one or two
+# continuation rows (upgrade/usage/reset hints) which go with it. Rows are
+# blanked, not deleted, so every row index (the tmux cursor row) stays valid.
+fm_composer_strip_limit_banner() {  # reads the screen on stdin
+  LC_ALL=C awk '
+    function composer_row(l) { return l ~ /^[ \t]*(│|┃|╭|╰|╹|❯|›|⟩|→|>|\$|%|#)/ }
+    {
+      low = tolower($0)
+      if (!composer_row($0) && (low ~ /(you.ve|you have|you.re|youve) (hit|reached|exceeded) (your|the) ([a-z0-9-]+ )?(usage |session |weekly |rate |daily |monthly )?(limit|quota)/ \
+          || low ~ /(usage|rate|session|weekly|daily|monthly) limit (has been )?(reached|exceeded|hit)/ \
+          || low ~ /quota (has been )?(exceeded|exhausted|reached)/ \
+          || low ~ /limit.*resets? (at |in |on )?[0-9]/)) {
+        print ""; cont = 2; next
+      }
+      if (cont > 0 && !composer_row($0) && low ~ /(upgrade|\/usage|\/extra-usage|resets?|try again|\(utc\)|\([a-z_]+\/[a-z_]+\))/) {
+        print ""; cont--; next
+      }
+      cont = 0
+      print
+    }'
+}
+
 fm_composer_classify_screen() {  # <caps> <screen> [cursor_row] [identity]
   local caps=$1 screen=$2 cy=${3:-} identity=${4:-}
+  screen=$(printf '%s\n' "$screen" | fm_composer_strip_limit_banner)
   local styled=0 cursor=0 has_identity=0 cortex_proven=0 cortex_ask=0 kv plain
   # Note the dialog before any early return so a pending picker is still named.
   fm_composer_note_blocking_dialog "$screen" || true
