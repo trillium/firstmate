@@ -4,7 +4,9 @@
 # Covers: the bead lands in the pinned task store (never the decoy .beads in
 # the caller's cwd), always through `task` with BEADS_DIR pinned and the cwd
 # moved off the caller's tree; the full-brief body, label, and filing-mate
-# record; the ring after filing and the exit when it is unconfirmed; and every
+# record; the ring after filing and the exit when it is unconfirmed; the bead
+# addressed to the mate it rings when --to, FM_WORKHORSE_MATE, or the filing
+# home names one, and left unaddressed when none does; and every
 # refusal path, each of which must file nothing, including a `task` wrapper
 # that ignores the pin and reaches another store, and a home or mate id the
 # ring could not use, which is refused before filing rather than after.
@@ -136,6 +138,7 @@ test_files_a_full_brief_in_the_pinned_store() {
   assert_contains "$desc" "project: demo-project" "the project is recorded"
   assert_equals "workhorse" "$(jq -r '.[0].labels[0]' "$WH_STORE/store.json")" "the workhorse label is set"
   assert_equals "porter" "$(jq -r '.[0].metadata.filed_by' "$WH_STORE/store.json")" "the filing mate is recorded"
+  assert_equals "open|" "$(jq -r '.[0] | "\(.status)|\(.assignee)"' "$WH_STORE/store.json")" "a home that names no mate files an unaddressed bead"
   pass "a valid request files one full-brief bead with label and filing mate in the pinned store"
 }
 
@@ -168,12 +171,74 @@ test_unconfirmed_ring_exits_4_but_keeps_the_bead() {
   pass "a lost doorbell exits 4 after printing the filed bead id"
 }
 
+# filed_to <bead-id> - print "<status>|<assignee>" of a bead in the pinned store.
+filed_to() {
+  jq -r --arg id "$1" '.[] | select(.id == $id) | "\(.status)|\(.assignee)"' "$WH_STORE/store.json"
+}
+
+# rung_for <bead-id> - print the mate the doorbell for that bead went to.
+rung_for() {
+  sed -n "s/^FM_HOME=[^|]*|\([^ ]*\) workhorse bead $1 filed:.*/\1/p" "$WH_SEND_LOG"
+}
+
+test_a_named_mate_is_the_addressee_and_the_mate_rung() {
+  local configured id before
+  configured=$(wh_mate_home filing-home porter workhorse-m2)
+  : >"$WH_SEND_LOG"
+
+  id=$(WH_FILE_HOME="$configured" wh_file_valid --title "A bead filed from a home that names its mate" 2>"$TMP_ROOT/err") \
+    || fail "a configured home should file: $(cat "$TMP_ROOT/err")"
+  assert_equals "open|workhorse-m2" "$(filed_to "$id")" "config/workhorse-mate addresses the bead, still open"
+  assert_equals "workhorse-m2" "$(rung_for "$id")" "the addressee is the mate rung"
+
+  id=$(FM_WORKHORSE_MATE=workhorse-env WH_FILE_HOME="$configured" wh_file_valid --title "A bead filed under an environment mate id" 2>/dev/null) \
+    || fail "FM_WORKHORSE_MATE should file"
+  assert_equals "open|workhorse-env" "$(filed_to "$id")" "FM_WORKHORSE_MATE addresses the bead"
+  assert_equals "workhorse-env" "$(rung_for "$id")" "the environment's mate is rung"
+
+  id=$(FM_WORKHORSE_MATE=workhorse-env WH_FILE_HOME="$configured" wh_file_valid --to workhorse-flag --title "A bead filed to an explicit mate id" 2>/dev/null) \
+    || fail "--to should file"
+  assert_equals "open|workhorse-flag" "$(filed_to "$id")" "--to wins over the environment and the home"
+  assert_equals "workhorse-flag" "$(rung_for "$id")" "the explicit mate is rung"
+
+  id=$(wh_file_valid --to workhorse-mate --title "A bead addressed to the default id by name" 2>/dev/null) || fail "--to with the default id should file"
+  assert_equals "open|workhorse-mate" "$(filed_to "$id")" "naming the default id addresses the bead to it"
+
+  id=$(wh_file_valid --title "A bead filed again from a home naming no mate" 2>/dev/null) || fail "the default home should still file"
+  assert_equals "open|" "$(filed_to "$id")" "a home that names no mate still files an unaddressed bead"
+  assert_equals "workhorse-mate" "$(rung_for "$id")" "and still rings the default mate"
+
+  before=$(wh_store_count "$WH_STORE")
+  : >"$WH_SEND_LOG"
+  local out rc=0
+  out=$(wh_file_valid --to "bad mate" --title "A bead addressed to an unusable id" 2>&1) || rc=$?
+  expect_code 2 "$rc" "an invalid --to" "$out"
+  assert_contains "$out" "is not a valid workhorse mate id" "the bad addressee is named"
+  rc=0; out=$(wh_file_valid --to "bad mate" --dry-run 2>&1) || rc=$?
+  expect_code 2 "$rc" "an invalid --to on a dry run" "$out"
+  assert_equals "$before" "$(wh_store_count "$WH_STORE")" "an invalid --to files nothing"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "an invalid --to rings nothing"
+  pass "a bead is addressed to the mate it rings when --to, FM_WORKHORSE_MATE, or the home names one, and stays unaddressed otherwise"
+}
+
+test_an_addressee_that_did_not_land_is_a_failure() {
+  local configured out rc=0
+  configured=$(wh_mate_home filing-home porter workhorse-m2)
+  : >"$WH_SEND_LOG"
+  out=$(FAKE_CREATE_DROPS_ASSIGNEE=1 WH_FILE_HOME="$configured" wh_file_valid --title "A bead whose addressee the store dropped" 2>&1) || rc=$?
+  expect_code 1 "$rc" "an addressee the store did not keep" "$out"
+  assert_contains "$out" "is addressed to '' instead of 'workhorse-m2'" "the wrong addressee is named"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "a bead that is not addressed as asked is not rung"
+  pass "the addressee is read back from the store, and a bead that lost it is reported instead of rung"
+}
+
 test_dry_run_files_and_rings_nothing() {
-  local out
+  local out before
+  before=$(wh_store_count "$WH_STORE")
   : >"$WH_SEND_LOG"
   out=$(wh_file_valid --dry-run) || fail "dry-run should succeed"
   assert_contains "$out" "## Captain's intent" "dry-run prints the body"
-  assert_equals "2" "$(wh_store_count "$WH_STORE")" "dry-run files nothing"
+  assert_equals "$before" "$(wh_store_count "$WH_STORE")" "dry-run files nothing"
   assert_equals "" "$(cat "$WH_SEND_LOG")" "dry-run rings nothing"
   pass "dry-run prints the body and touches neither the store nor the mate"
 }
@@ -198,5 +263,7 @@ fm_test_run \
   test_store_is_pinned_from_a_cwd_with_a_different_beads \
   test_rings_the_workhorse_after_filing \
   test_unconfirmed_ring_exits_4_but_keeps_the_bead \
+  test_a_named_mate_is_the_addressee_and_the_mate_rung \
+  test_an_addressee_that_did_not_land_is_a_failure \
   test_dry_run_files_and_rings_nothing \
   test_reads_section_text_from_a_file

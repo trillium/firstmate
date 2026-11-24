@@ -5,7 +5,8 @@
 # Usage: fm-workhorse-file.sh --title <title> --intent <text> --spec <text>
 #          --out-of-scope <text> --dod <text> --evidence <kind>:<what>...
 #          --mode <no-mistakes|direct-PR|local-only> --yolo <on|off>
-#          --project <name> --answer-to <filing-mate-id> [--dry-run]
+#          --project <name> --answer-to <filing-mate-id> [--to <mate-id>]
+#          [--dry-run]
 #
 # The bead goes into the TASK store only, always through `task` with BEADS_DIR
 # pinned to the task store and the cwd moved off the caller's tree
@@ -32,11 +33,18 @@
 # --dry-run prints the body that would be filed and files nothing.
 #
 # Who will be rung is settled before anything is filed: the home that records
-# the mate (FM_WORKHORSE_HOME, else FM_HOME) and the mate's id are resolved
-# exactly as bin/fm-workhorse-ring.sh resolves them, and a missing home, an
-# invalid FM_WORKHORSE_MATE, or a config/workhorse-mate naming no id is refused
-# with nothing filed, instead of leaving a filed bead nobody was rung for.
-# --dry-run needs no home.
+# the mate (FM_WORKHORSE_HOME, else FM_HOME) and the mate's id (--to, else as
+# bin/fm-workhorse-lib.sh's MATE IDENTITY section resolves it for that home),
+# and a missing home, an invalid id, or a config/workhorse-mate naming no id is
+# refused with nothing filed, instead of leaving a filed bead nobody was rung
+# for. --dry-run needs no home.
+#
+# The bead is ADDRESSED to that mate, so no other workhorse lists or claims
+# it, whenever the mate is named: by --to, by FM_WORKHORSE_MATE, or by the
+# home's config/workhorse-mate. A home that names no mate files an unaddressed
+# bead any workhorse may claim and rings the default mate, as it always did
+# (bin/fm-workhorse-lib.sh's ADDRESSING section owns the rule). The addressee
+# is read back from the store before the id is printed.
 #
 # On success the bead id is the only stdout line. The doorbell then rings
 # through bin/fm-workhorse-ring.sh; a filed bead whose doorbell is unconfirmed
@@ -65,14 +73,14 @@ case "${1:-}" in
   -h|--help|help) usage; exit 0 ;;
 esac
 
-TITLE='' INTENT='' SPEC='' OUT='' DOD='' MODE='' YOLO='' PROJECT='' ANSWER_TO=''
+TITLE='' INTENT='' SPEC='' OUT='' DOD='' MODE='' YOLO='' PROJECT='' ANSWER_TO='' TO=''
 DRY_RUN=0
 EVIDENCE=()
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift; continue ;;
-    --title|--intent|--spec|--out-of-scope|--dod|--evidence|--mode|--yolo|--project|--answer-to) ;;
+    --title|--intent|--spec|--out-of-scope|--dod|--evidence|--mode|--yolo|--project|--answer-to|--to) ;;
     *) refuse "unknown argument: $1" ;;
   esac
   [ "$#" -ge 2 ] || refuse "$1 needs a value"
@@ -94,6 +102,7 @@ while [ "$#" -gt 0 ]; do
     --yolo) YOLO=$value ;;
     --project) PROJECT=$value ;;
     --answer-to) ANSWER_TO=$value ;;
+    --to) [ -n "$value" ] || refuse "--to needs a mate id"; TO=$value ;;
   esac
   shift 2
 done
@@ -170,6 +179,7 @@ esac
 printf '%s' "$PROJECT" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || refuse "--project '$PROJECT' is not a valid project name"
 [ -n "$ANSWER_TO" ] || refuse "--answer-to is required: the id of the filing mate the result returns to"
 printf '%s' "$ANSWER_TO" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9._-]*$' || refuse "--answer-to '$ANSWER_TO' is not a valid mate id"
+[ -z "$TO" ] || fm_workhorse_valid_mate_id "$TO" || refuse "--to '$TO' is not a valid workhorse mate id"
 
 BODY=
 add_section() {  # <heading> <text>
@@ -192,16 +202,23 @@ fi
 # or an unusable mate id, and a bead filed first would sit there unrung.
 HOME_DIR=${FM_WORKHORSE_HOME:-${FM_HOME:-}}
 [ -n "$HOME_DIR" ] || refuse "set FM_WORKHORSE_HOME or FM_HOME to the firstmate home that records the workhorse mate, so the filed bead can be rung; nothing was filed"
-fm_workhorse_mate_id "$HOME_DIR" >/dev/null || {
+MATE=$(fm_workhorse_mate_id "$HOME_DIR" "$TO") || {
   echo "fm-workhorse-file: the workhorse mate to ring could not be resolved; nothing was filed" >&2
   exit 2
 }
+# A named mate is the bead's addressee; an unnamed default leaves it open to all.
+ADDRESSEE=
+CREATE_ARGS=()
+if fm_workhorse_mate_is_named "$HOME_DIR" "$TO"; then
+  ADDRESSEE=$MATE
+  CREATE_ARGS=(--assignee "$ADDRESSEE")
+fi
 
 fm_workhorse_store_check || exit 1
 LABELS="$FM_WORKHORSE_LABEL,${FM_BEADS_FLEET_LABEL:-fleet:firstmate}"
 METADATA=$(jq -nc --arg by "$ANSWER_TO" '{filed_by: $by}')
 ID=$(fm_workhorse_task create "$TITLE" --description "$BODY" --labels "$LABELS" \
-  --metadata "$METADATA" --silent) || {
+  --metadata "$METADATA" ${CREATE_ARGS[@]+"${CREATE_ARGS[@]}"} --silent) || {
   echo "fm-workhorse-file: filing into $(fm_workhorse_beads_dir) failed" >&2
   exit 1
 }
@@ -210,9 +227,15 @@ fm_workhorse_valid_bead_id "$ID" || {
   echo "fm-workhorse-file: the store returned an unusable bead id '$ID'; nothing was rung" >&2
   exit 1
 }
-# Read the bead back from the pinned store: proof it landed where it must.
-fm_workhorse_bead_json "$ID" >/dev/null || {
+# Read the bead back from the pinned store: proof it landed where it must,
+# addressed to whom it must be.
+REC=$(fm_workhorse_bead_json "$ID") || {
   echo "fm-workhorse-file: bead $ID could not be read back from the pinned task store with the $FM_WORKHORSE_LABEL label" >&2
+  exit 1
+}
+LANDED=$(fm_workhorse_addressee "$REC")
+[ "$LANDED" = "$ADDRESSEE" ] || {
+  echo "fm-workhorse-file: bead $ID is filed but is addressed to '$LANDED' instead of '$ADDRESSEE'; nothing was rung, so correct its assignee before ringing" >&2
   exit 1
 }
 printf '%s\n' "$ID"

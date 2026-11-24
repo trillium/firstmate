@@ -10,7 +10,8 @@
 # The fake keeps the real store's actor rules (bd 1.3.4, observed against a
 # real store): the acting actor is BEADS_ACTOR, else BD_ACTOR, else the
 # ambient user, here `ambient-user`; `close` refuses a bead whose assignee is
-# not that actor, while `update` and `comments add` accept any actor. Each
+# not that actor, while `update` and `comments add` accept any actor, and
+# `create --assignee` leaves the bead open with that assignee. Each
 # write records who made it (claimed_by, comment_authors, closed_by), and the
 # world starts with no actor or mate identity inherited from the caller.
 # It also keeps the real store's two answers the scripts tell apart: `show` of
@@ -19,6 +20,7 @@
 # every call fail as an unreachable store. `where --json` reports the store a
 # call reached; FAKE_TASK_FIXED_STORE=<dir> turns the fake into a wrapper that
 # ignores the caller's BEADS_DIR, and FAKE_WHERE_RC makes `where` fail.
+# FAKE_CREATE_DROPS_ASSIGNEE=1 makes `create` lose the assignee it was given.
 #
 # wh_world <root> sets: WH_STORE (pinned .beads dir), WH_DECOY (decoy cwd that
 # holds its own .beads), WH_FAKEBIN, WH_BIN (isolated script copy), WH_LOG
@@ -75,20 +77,21 @@ save() { printf '%s\n' "$1" >"$store"; }
 case "$cmd" in
   create)
     title=$1; shift
-    desc='' labels='' meta='{}'
+    desc='' labels='' meta='{}' to=''
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --description) desc=$2; shift 2 ;;
         --labels) labels=$2; shift 2 ;;
         --metadata) meta=$2; shift 2 ;;
+        --assignee) [ -n "${FAKE_CREATE_DROPS_ASSIGNEE:-}" ] || to=$2; shift 2 ;;
         --silent) shift ;;
         *) shift ;;
       esac
     done
     n=$(jq 'length' "$store")
     id="task-b$((n + 1))"
-    save "$(jq --arg id "$id" --arg t "$title" --arg d "$desc" --arg l "$labels" --argjson m "$meta" --argjson n "$n" \
-      '. + [{id:$id,title:$t,description:$d,status:"open",assignee:"",labels:($l|split(",")),metadata:$m,created_at:("2026-01-01T00:00:0\($n)Z"),comments:[]}]' "$store")"
+    save "$(jq --arg id "$id" --arg t "$title" --arg d "$desc" --arg l "$labels" --arg to "$to" --argjson m "$meta" --argjson n "$n" \
+      '. + [{id:$id,title:$t,description:$d,status:"open",assignee:$to,labels:($l|split(",")),metadata:$m,created_at:("2026-01-01T00:00:0\($n)Z"),comments:[]}]' "$store")"
     printf '%s\n' "$id"
     ;;
   show)
@@ -241,8 +244,8 @@ wh_store_count() {
   jq 'length' "$1/store.json"
 }
 
-# wh_seed <title> <labels-csv> [description] - add a bead straight to the pinned
-# store through the fake CLI and print its id.
+# wh_seed <title> <labels-csv> [description] [addressee] - add a bead straight
+# to the pinned store through the fake CLI and print its id.
 wh_seed() {
-  BEADS_DIR="$WH_STORE" task create "$1" --description "${3:-}" --labels "$2" --silent
+  BEADS_DIR="$WH_STORE" task create "$1" --description "${3:-}" --labels "$2" --assignee "${4:-}" --silent
 }

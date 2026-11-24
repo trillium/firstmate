@@ -9,8 +9,10 @@
 # unclaimed (a store that cannot be read exits 1, an absent bead 2). The
 # claiming mate's id comes from --as, FM_WORKHORSE_MATE, the home's
 # config/workhorse-mate, or the default, in that order, and the claim is
-# written to the store as that mate. The real scripts run against a fake `task`
-# store pinned away from the cwd.
+# written to the store as that mate. A bead addressed to one mate is listed
+# and claimed only by that mate, an unaddressed one by any, and a released
+# claim goes back to the addressee it had. The real scripts run against a fake
+# `task` store pinned away from the cwd.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -224,6 +226,86 @@ test_mate_identity_resolves_in_order() {
   pass "the claiming mate is --as, then FM_WORKHORSE_MATE, then home config, then the unchanged default"
 }
 
+# file_bead_to <mate-id> <title> - file a full-brief bead addressed to <mate-id>.
+file_bead_to() {
+  wh_file_valid --to "$1" --title "$2" 2>/dev/null
+}
+
+# shown_ids <claim list output> - the bead ids a list printed, one per line.
+shown_ids() {
+  printf '%s\n' "$1" | sed -n 's/^unclaimed \([^ ]*\) .*/\1/p'
+}
+
+test_list_shows_only_beads_this_mate_may_claim() {
+  local east west shared out configured
+  east=$(file_bead_to workhorse-east "A brief addressed to the east mate")
+  west=$(file_bead_to workhorse-west "A brief addressed to the west mate")
+  shared=$(file_bead "A brief addressed to nobody at all")
+  configured=$(wh_mate_home west-home some-secondmate workhorse-west)
+
+  out=$(claim list --as workhorse-east) || fail "list as the east mate should succeed"
+  assert_contains "$out" "unclaimed $east brief=ok to=workhorse-east A brief addressed to the east mate" "a bead addressed to this mate is listed with its addressee"
+  assert_contains "$out" "unclaimed $shared brief=ok A brief addressed to nobody at all" "an unaddressed line is unchanged"
+  assert_not_contains "$out" "$west" "a bead addressed to another mate is not listed"
+
+  out=$(cd "$WH_DECOY" && FM_HOME="$configured" "$CLAIM" list) || fail "list from a configured home should succeed"
+  assert_contains "$(shown_ids "$out")" "$west" "the home's config names whose beads are listed"
+  assert_not_contains "$(shown_ids "$out")" "$east" "and hides the other mate's"
+
+  out=$(claim list) || fail "list as the default mate should succeed"
+  assert_contains "$(shown_ids "$out")" "$shared" "the default mate still lists unaddressed beads"
+  assert_not_contains "$(shown_ids "$out")" "$east" "the default mate does not list a bead addressed to east"
+  assert_not_contains "$(shown_ids "$out")" "$west" "the default mate does not list a bead addressed to west"
+  assert_not_contains "$out" "to=" "nothing listed for the default mate is addressed"
+
+  local rc=0
+  out=$(claim list --as "bad mate" 2>&1) || rc=$?
+  expect_code 2 "$rc" "list with an invalid --as" "$out"
+  rc=0; out=$(claim list extra 2>&1) || rc=$?
+  expect_code 2 "$rc" "list with a stray argument" "$out"
+  pass "list shows unaddressed beads and those addressed to this mate, and never another mate's"
+}
+
+test_claim_honors_the_addressee() {
+  local east west out rc=0 guard
+  east=$(jq -r '.[] | select(.title == "A brief addressed to the east mate") | .id' "$WH_STORE/store.json")
+  west=$(jq -r '.[] | select(.title == "A brief addressed to the west mate") | .id' "$WH_STORE/store.json")
+
+  out=$(claim claim "$east" 2>&1) || rc=$?
+  expect_code 2 "$rc" "the default mate claiming a bead addressed to east" "$out"
+  assert_contains "$out" "is addressed to 'workhorse-east', not to this mate 'workhorse-mate'" "both ids are named"
+  rc=0; out=$(claim claim "$east" --as workhorse-west 2>&1) || rc=$?
+  expect_code 2 "$rc" "the west mate claiming a bead addressed to east" "$out"
+  assert_equals "open" "$(bead_field "$east" .status)" "a refused claim leaves the bead open"
+  assert_equals "workhorse-east" "$(bead_field "$east" .assignee)" "and still addressed to east"
+  assert_absent "$WH_HOME/data/wh-$east" "a refused claim scaffolds no brief"
+
+  out=$(claim claim "$east" --as workhorse-east 2>&1) || fail "the addressee should claim its bead: $out"
+  assert_contains "$out" "claimed $east as workhorse-east" "the addressee wins its bead"
+  assert_equals "in_progress" "$(bead_field "$east" .status)" "the bead is claimed"
+  assert_equals "workhorse-east" "$(bead_field "$east" .assignee)" "by its addressee"
+  guard=$(grep "|update $east " "$WH_LOG" | tail -n1)
+  assert_contains "$guard" "--if-assignee workhorse-east --if-status open" "the guard holds the bead to the addressee it was read with"
+
+  out=$(claim claim --as workhorse-west 2>&1) || fail "the west mate should claim the oldest bead it may: $out"
+  assert_not_contains "$out" "claimed $east " "the oldest pick never takes another mate's bead"
+  assert_contains "$out" " as workhorse-west" "the west mate claimed as itself"
+  pass "only the addressee claims an addressed bead, and the oldest pick skips other mates' beads"
+}
+
+test_scaffold_failure_gives_an_addressed_bead_back_addressed() {
+  local id out rc=0
+  id=$(file_bead_to workhorse-east "An addressed brief whose scaffold will fail")
+  mkdir -p "$WH_HOME/data/wh-$id"
+  : >"$WH_HOME/data/wh-$id/brief.md"
+  out=$(claim claim "$id" --as workhorse-east 2>&1) || rc=$?
+  expect_code 1 "$rc" "a scaffold failure on an addressed bead" "$out"
+  assert_contains "$out" "claim released" "the release is reported"
+  assert_equals "open" "$(bead_field "$id" .status)" "the bead is open again"
+  assert_equals "workhorse-east" "$(bead_field "$id" .assignee)" "and still addressed to the same mate"
+  pass "a failed scaffold gives an addressed bead back to its addressee, not to everyone"
+}
+
 test_unusable_mate_ids_are_refused() {
   local id out rc=0 blank
   id=$(file_bead "A brief nobody may claim with a bad id")
@@ -261,5 +343,8 @@ fm_test_run \
   test_store_outage_is_a_store_failure_not_a_missing_bead \
   test_refuses_a_task_cli_that_does_not_reach_the_pinned_store \
   test_mate_identity_resolves_in_order \
+  test_list_shows_only_beads_this_mate_may_claim \
+  test_claim_honors_the_addressee \
+  test_scaffold_failure_gives_an_addressed_bead_back_addressed \
   test_unusable_mate_ids_are_refused \
   test_every_call_was_pinned_to_the_task_store

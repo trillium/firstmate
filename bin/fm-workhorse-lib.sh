@@ -3,8 +3,8 @@
 # Usage: . bin/fm-workhorse-lib.sh
 #
 # This file is the single owner of how the workhorse flow reaches its bead
-# store, of who the workhorse mate is, and of how a workhorse bead's body is
-# laid out and read back.
+# store, of who the workhorse mate is, of how a bead is addressed to one mate,
+# and of how a workhorse bead's body is laid out and read back.
 #
 # STORE PINNING. Every call goes through `task` (the tasks federation CLI)
 # with BEADS_DIR exported explicitly to the task store and with the working
@@ -41,6 +41,23 @@
 # and BD_ACTOR for it, because the store refuses to close a bead whose assignee
 # is not the acting actor and an ambient value of either variable would
 # otherwise decide who the tools act as.
+#
+# ADDRESSING. Several workhorse mates, on one host or several, can serve the
+# same store. The store's own assignee field says whose a bead is:
+#   open, no assignee          unaddressed: any mate may list and claim it
+#   open, assignee <mate>      addressed: only <mate> lists and claims it
+#   in_progress, assignee      claimed by that mate, as before
+# fm-workhorse-file.sh addresses a bead to the mate it rings when the filing
+# home NAMES that mate: by --to <mate-id>, by FM_WORKHORSE_MATE, or by
+# config/workhorse-mate (fm_workhorse_mate_is_named). A home that names no mate
+# rings the default and files an unaddressed bead, so a fleet that never
+# recorded a mate keeps one shared queue. fm-workhorse-ring.sh rings a bead's
+# addressee when it has one, and fm-workhorse-claim.sh lists and claims only
+# beads that are unaddressed or addressed to this mate.
+# Two mates that share one id are one addressee; distinct ids are what keep
+# their queues apart. A claimer that predates addressing cannot take an
+# addressed bead either, because it lists and claims only beads with no
+# assignee, and it still sees every unaddressed one.
 #
 # BEAD BODY. The description is a Markdown brief with exactly these `## `
 # sections, in this order (fm-workhorse-file.sh writes them; claim and close
@@ -147,6 +164,21 @@ fm_workhorse_mate_id() {  # <home> [<explicit-id>]
     return 1
   }
   printf '%s\n' "$id"
+}
+
+# 0 when a source names the workhorse mate for <home> (an explicit id,
+# FM_WORKHORSE_MATE, or <home>/config/workhorse-mate), 1 when the id would fall
+# to the default. It mirrors fm_workhorse_mate_id's sources and says nothing
+# about whether the named id is valid; resolve the id first.
+fm_workhorse_mate_is_named() {  # <home> [<explicit-id>]
+  [ -n "${2:-}" ] || [ -n "${FM_WORKHORSE_MATE:-}" ] \
+    || { [ -n "$1" ] && [ -e "$1/config/workhorse-mate" ]; }
+}
+
+# Print the mate an unclaimed bead is addressed to, or nothing when it is
+# unaddressed or no longer open (see ADDRESSING above).
+fm_workhorse_addressee() {  # <bead-json>
+  printf '%s' "$1" | jq -r 'if .status == "open" then (.assignee // "") else "" end'
 }
 
 # A bead id is a lowercase slug; this rejects anything that could be read as a

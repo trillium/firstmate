@@ -2,32 +2,40 @@
 # fm-workhorse-claim.sh - list and claim unclaimed `workhorse` beads, and turn a
 # claimed bead into a worker brief.
 #
-# Usage: fm-workhorse-claim.sh list
+# Usage: fm-workhorse-claim.sh list [--as <mate-id>]
 #        fm-workhorse-claim.sh claim [<bead-id>] [--as <mate-id>]
 #
-# list prints every unclaimed (open, no assignee) bead carrying the `workhorse`
-# label in the pinned task store (bin/fm-workhorse-lib.sh), oldest first, one
-# `unclaimed <id> brief=<ok|incomplete> <title>` line each, or one
-# "no unclaimed workhorse beads" line. `brief=incomplete` marks a bead that is
-# not a full brief (for example a legacy one-line title): it can be listed but
-# never claimed. The workhorse mate runs this at session start, after every
-# relaunch, and on every heartbeat; it is the wake path that finds beads whose
-# doorbell was missed.
+# Both verbs act as this mate, whose id is resolved as
+# bin/fm-workhorse-lib.sh's MATE IDENTITY section states (--as names it
+# explicitly), and see only the beads this mate may claim: open beads carrying
+# the `workhorse` label in the pinned task store that are unaddressed or
+# addressed to this mate (the lib's ADDRESSING section). A bead addressed to
+# another mate is never listed or claimed here.
 #
-# claim takes <bead-id>, or the oldest unclaimed bead when none is named. It
-# first checks the bead is a complete brief and refuses before touching it
+# list prints those beads oldest first, one
+# `unclaimed <id> brief=<ok|incomplete> <title>` line each, or one
+# "no unclaimed workhorse beads" line. A bead addressed to this mate carries
+# `to=<mate-id>` between the brief field and the title; an unaddressed line has
+# no such field. `brief=incomplete` marks a bead that is not a full brief (for
+# example a legacy one-line title): it can be listed but never claimed. The
+# workhorse mate runs this at session start, after every relaunch, and on every
+# heartbeat; it is the wake path that finds beads whose doorbell was missed.
+#
+# claim takes <bead-id>, or the oldest bead list would show when none is named.
+# It first checks the bead is a complete brief and refuses before touching it
 # otherwise, then claims it atomically with one guarded update (assignee set
-# and status in_progress only while it is still open and unassigned), so two
-# claimers cannot both win and the loser is told so. The assignee is this
-# mate's id, resolved as bin/fm-workhorse-lib.sh's MATE IDENTITY section states
-# (--as names it explicitly), and the claim is written to the store as that
-# same actor, so the mate that claimed a bead is the one
-# bin/fm-workhorse-close.sh lets close it. It then scaffolds the worker brief
-# with bin/fm-brief.sh for the bead's project and delivery mode and fills the
+# and status in_progress only while it is still open and still addressed as it
+# was read: to nobody, or to this mate), so two claimers cannot both win and
+# the loser is told so. The assignee is this mate's id, and the claim is
+# written to the store as that same actor, so the mate that claimed a bead is
+# the one bin/fm-workhorse-close.sh lets close it. It then scaffolds the worker
+# brief with bin/fm-brief.sh for the bead's project and delivery mode and fills the
 # brief's `## Captain's intent` from the bead's intent and its `## Firstmate
 # spec` from the bead's spec, out of scope, definition of done, evidence
-# required, and answer-to. A scaffold failure releases the claim again. FM_HOME
-# must name the workhorse mate's own home (the brief lands under its data/).
+# required, and answer-to. A scaffold failure releases the claim again, back to
+# the addressee it had. For claim, FM_HOME must name the workhorse mate's own
+# home (the brief lands under its data/); list reads that home's config when
+# FM_HOME is set.
 # The claim output names the brief path, the proposed task id, project, mode,
 # yolo posture, and answer-to for the spawn that follows; the bead id is in the
 # brief so the closing step (bin/fm-workhorse-close.sh) can name it.
@@ -67,14 +75,17 @@ brief_complete() {  # <description-text>
   [ -n "$project" ]
 }
 
-unclaimed_json() {
+# Print the open workhorse beads <mate> may claim, oldest first: the
+# unaddressed ones and the ones addressed to it.
+unclaimed_json() {  # <mate-id>
   local out
-  out=$(fm_workhorse_task list --label "$FM_WORKHORSE_LABEL" --status open --no-assignee --json -n 0) || {
+  out=$(fm_workhorse_task list --label "$FM_WORKHORSE_LABEL" --status open --json -n 0) || {
     echo "fm-workhorse-claim: listing the pinned task store $(fm_workhorse_beads_dir) failed" >&2
     return 1
   }
-  printf '%s' "$out" | jq -c --arg l "$FM_WORKHORSE_LABEL" '
-    [ .[] | select(.status == "open" and ((.assignee // "") == "") and ((.labels // []) | index($l)) != null) ]
+  printf '%s' "$out" | jq -c --arg l "$FM_WORKHORSE_LABEL" --arg mate "$1" '
+    [ .[] | select(.status == "open" and ((.labels // []) | index($l)) != null
+        and ((.assignee // "") as $to | $to == "" or $to == $mate)) ]
     | sort_by(.created_at)' 2>/dev/null || {
     echo "fm-workhorse-claim: the store returned an unreadable list" >&2
     return 1
@@ -82,9 +93,16 @@ unclaimed_json() {
 }
 
 cmd_list() {
-  local json count line id desc
+  local as='' mate json count line id desc to brief
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --as) [ "$#" -ge 2 ] && [ -n "$2" ] || refuse "--as needs a mate id"; as=$2; shift 2 ;;
+      *) refuse "list takes only --as <mate-id>" ;;
+    esac
+  done
+  mate=$(fm_workhorse_mate_id "${FM_HOME:-}" "$as") || exit 2
   fm_workhorse_store_check || exit 1
-  json=$(unclaimed_json) || exit 1
+  json=$(unclaimed_json "$mate") || exit 1
   count=$(printf '%s' "$json" | jq 'length')
   if [ "$count" -eq 0 ]; then
     echo "no unclaimed workhorse beads"
@@ -93,20 +111,21 @@ cmd_list() {
   while IFS= read -r line; do
     id=$(printf '%s' "$line" | jq -r '.id')
     desc=$(printf '%s' "$line" | jq -r '.description // ""')
-    if brief_complete "$desc"; then
-      printf 'unclaimed %s brief=ok %s\n' "$id" "$(printf '%s' "$line" | jq -r '.title')"
-    else
-      printf 'unclaimed %s brief=incomplete %s\n' "$id" "$(printf '%s' "$line" | jq -r '.title')"
-    fi
+    to=$(fm_workhorse_addressee "$line")
+    brief=incomplete
+    ! brief_complete "$desc" || brief=ok
+    printf 'unclaimed %s brief=%s %s%s\n' "$id" "$brief" "${to:+to=$to }" "$(printf '%s' "$line" | jq -r '.title')"
   done < <(printf '%s' "$json" | jq -c '.[]')
 }
 
-release_claim() {  # <bead-id> <mate>
-  fm_workhorse_task_as "$2" update "$1" --if-assignee "$2" --assignee '' --status open >/dev/null 2>&1
+# Give a claimed bead back as it was read: addressed to <addressee>, or to
+# nobody when that is empty.
+release_claim() {  # <bead-id> <mate> <addressee>
+  fm_workhorse_task_as "$2" update "$1" --if-assignee "$2" --assignee "$3" --status open >/dev/null 2>&1
 }
 
 cmd_claim() {
-  local bead='' as='' mate json rec desc rc
+  local bead='' as='' mate json rec desc rc addressee
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --as) [ "$#" -ge 2 ] && [ -n "$2" ] || refuse "--as needs a mate id"; as=$2; shift 2 ;;
@@ -119,18 +138,21 @@ cmd_claim() {
   fm_workhorse_store_check || exit 1
 
   if [ -z "$bead" ]; then
-    json=$(unclaimed_json) || exit 1
+    json=$(unclaimed_json "$mate") || exit 1
     bead=$(printf '%s' "$json" | jq -r '.[0].id // empty')
     [ -n "$bead" ] || { echo "no unclaimed workhorse beads"; exit 0; }
   fi
   rec=$(fm_workhorse_bead_json "$bead") || exit $?
-  printf '%s' "$rec" | jq -e '.status == "open" and ((.assignee // "") == "")' >/dev/null \
+  printf '%s' "$rec" | jq -e '.status == "open"' >/dev/null \
     || refuse "bead $bead is not unclaimed (status $(printf '%s' "$rec" | jq -r '.status'), assignee '$(printf '%s' "$rec" | jq -r '.assignee // ""')')"
+  addressee=$(fm_workhorse_addressee "$rec")
+  { [ -z "$addressee" ] || [ "$addressee" = "$mate" ]; } \
+    || refuse "bead $bead is addressed to '$addressee', not to this mate '$mate'; only the mate it is addressed to claims it (name this mate with --as, FM_WORKHORSE_MATE, or config/workhorse-mate in the FM_HOME home); nothing changed"
   desc=$(printf '%s' "$rec" | jq -r '.description // ""')
   brief_complete "$desc" || refuse "bead $bead is not a complete brief (a section, evidence kind, mode, yolo, or project is missing); ask the filer to re-file it through bin/fm-workhorse-file.sh"
 
   rc=0
-  fm_workhorse_task_as "$mate" update "$bead" --if-assignee '' --if-status open --assignee "$mate" --status in_progress >/dev/null 2>&1 || rc=$?
+  fm_workhorse_task_as "$mate" update "$bead" --if-assignee "$addressee" --if-status open --assignee "$mate" --status in_progress >/dev/null 2>&1 || rc=$?
   if [ "$rc" -eq 13 ]; then
     echo "fm-workhorse-claim: bead $bead was claimed by someone else first; nothing changed" >&2
     exit 5
@@ -145,13 +167,13 @@ cmd_claim() {
   task_id="wh-$(printf '%s' "$bead" | tr '[:upper:]._' '[:lower:]--')"
 
   if ! out=$("$SCRIPT_DIR/fm-brief.sh" "$task_id" "$project" --mode "$mode" 2>&1); then
-    release_claim "$bead" "$mate" || echo "fm-workhorse-claim: could not release the claim on $bead; release it by hand" >&2
+    release_claim "$bead" "$mate" "$addressee" || echo "fm-workhorse-claim: could not release the claim on $bead; release it by hand" >&2
     echo "fm-workhorse-claim: scaffolding the brief failed, claim released: $out" >&2
     exit 1
   fi
   brief=$(printf '%s\n' "$out" | sed -n 's/^scaffolded: \(.*\) (ship.*/\1/p' | head -n1)
   [ -f "$brief" ] || {
-    release_claim "$bead" "$mate" || echo "fm-workhorse-claim: could not release the claim on $bead; release it by hand" >&2
+    release_claim "$bead" "$mate" "$addressee" || echo "fm-workhorse-claim: could not release the claim on $bead; release it by hand" >&2
     echo "fm-workhorse-claim: fm-brief did not report a brief path: $out" >&2
     exit 1
   }
@@ -192,7 +214,7 @@ cmd_claim() {
 
 case "${1:-}" in
   -h|--help|help) usage; exit 0 ;;
-  list) shift; [ "$#" -eq 0 ] || refuse "list takes no arguments"; cmd_list ;;
+  list) shift; cmd_list "$@" ;;
   claim) shift; cmd_claim "$@" ;;
   *) usage >&2; exit 2 ;;
 esac

@@ -8,7 +8,8 @@
 # unlabelled bead is a refused request (exit 2), while a store that cannot be
 # read is a store failure (exit 1). The mate rung is
 # FM_WORKHORSE_MATE, else the chosen home's config/workhorse-mate, else the
-# default; the filing home's own identity marker never names it.
+# default; the filing home's own identity marker never names it. A bead
+# addressed to a mate rings that mate, whatever the home or environment names.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -79,6 +80,33 @@ test_home_config_names_the_mate() {
   assert_contains "$out" "is not a valid workhorse mate id" "the bad id is named"
   assert_equals "" "$(cat "$WH_SEND_LOG")" "an unusable mate id sent nothing"
   pass "the chosen home's config names the mate to ring, under FM_WORKHORSE_MATE, and a filer's own marker never does"
+}
+
+test_an_addressed_bead_rings_its_addressee() {
+  local addressed bad filer out rc=0
+  addressed=$(wh_seed "A workhorse bead addressed to one mate" "workhorse" "body" workhorse-east)
+  bad=$(wh_seed "A workhorse bead with an unusable addressee" "workhorse" "body" "not a mate")
+  filer=$(wh_mate_home ringing-home '' workhorse-west)
+
+  : >"$WH_SEND_LOG"
+  out=$(ring "$addressed" 2>&1) || fail "ringing an addressed bead should succeed: $out"
+  assert_contains "$out" "rang workhorse-east for $addressed" "the addressee is named as rung"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$WH_HOME|workhorse-east workhorse bead $addressed filed: " "the addressee is rung, not the default mate"
+
+  : >"$WH_SEND_LOG"
+  (cd "$WH_DECOY" && FM_HOME="$filer" FM_WORKHORSE_MATE=workhorse-env "$RING" "$addressed") >/dev/null || fail "a re-ring from another home should ring"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$filer|workhorse-east " "the addressee wins over the home's and the environment's mate"
+
+  : >"$WH_SEND_LOG"
+  (cd "$WH_DECOY" && FM_HOME="$filer" "$RING" "$WORK_BEAD") >/dev/null || fail "an unaddressed bead should ring"
+  assert_contains "$(cat "$WH_SEND_LOG")" "FM_HOME=$filer|workhorse-west " "an unaddressed bead still rings the home's mate"
+
+  : >"$WH_SEND_LOG"
+  out=$(ring "$bad" 2>&1) || rc=$?
+  expect_code 2 "$rc" "a bead addressed to an unusable id" "$out"
+  assert_contains "$out" "is addressed to 'not a mate', which is not a valid workhorse mate id" "the unusable addressee is named"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "an unusable addressee rings nothing"
+  pass "a bead addressed to a mate rings that mate from any home, and an unaddressed bead rings the home's mate"
 }
 
 test_unconfirmed_delivery_exits_3_with_the_cause() {
@@ -156,6 +184,7 @@ fm_test_run \
   test_rings_one_routed_line_with_explicit_home \
   test_home_and_mate_overrides \
   test_home_config_names_the_mate \
+  test_an_addressed_bead_rings_its_addressee \
   test_unconfirmed_delivery_exits_3_with_the_cause \
   test_refusals_ring_nothing \
   test_store_outage_is_a_store_failure_not_a_missing_bead \
