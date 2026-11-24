@@ -14,6 +14,13 @@
 # An unrecognized leading --option is refused with nothing sent; put -- before
 # message text that itself starts with a dash.
 # Special keys instead of text: fm-send.sh <target> --key Enter
+# Success prints exactly one stdout line and exits 0: "sent: <target> recorded
+# seq=<n>" for an inbox record (seq=remote when the record lives in a remote
+# secondmate's host-local inbox), "sent: <target> submitted" for a confirmed
+# typed submit, or "sent: <target> key=<key>" for --key; a reply-bearing send
+# appends " corr=<id>". Judge a send by its exit code, never by its output,
+# and never pipe it through tail or head, which hides the exit code. Failure
+# output goes to stderr and the exit-code contract below is unchanged.
 # Key support is backend-specific: tmux/herdr support Escape, Enter, and C-c;
 # Orca supports Enter and C-c only; T3 Code maps Escape and C-c to a native
 # turn interrupt and treats Enter as a no-op.
@@ -699,6 +706,11 @@ fm_send_resend_env() {  # -> "FM_HOME=<q> [FM_STATE_OVERRIDE=<q> ]"
 
 # This script's absolute path, quoted. Deliberately not "$0": a relative "$0" is
 # only valid from the directory this invocation happened to run in.
+# The single stdout line printed on every exit-0 path.
+fm_send_ok_line() { # <target> <what>
+  printf 'sent: %s %s%s\n' "$1" "$2" "${PENDING_REPLY_CORR:+ corr=$PENDING_REPLY_CORR}"
+}
+
 fm_send_resend_exe() {
   printf '%q' "$SCRIPT_DIR/fm-send.sh"
 }
@@ -922,7 +934,7 @@ if [ "${1:-}" = "--key" ]; then
       ;;
     esac
     if ! fm_run_timed "$FM_SEND_REMOTE_BUDGET" "$SCRIPT_DIR/fm-on.sh" "$TARGET_REMOTE_ID" \
-      fm-remote-secondmate-control.sh key "$TARGET_REMOTE_ID" "$key" </dev/null; then
+      fm-remote-secondmate-control.sh key "$TARGET_REMOTE_ID" "$key" </dev/null >/dev/null; then
       echo "error: key '$key' not sent to remote secondmate $TARGET_REMOTE_ID; completion may be unknown" >&2
       exit 1
     fi
@@ -932,6 +944,7 @@ if [ "${1:-}" = "--key" ]; then
   fi
   fm_send_clear_after_interrupt "$semantic_key" || exit 1
   fm_send_record_interrupt "$semantic_key" || exit 1
+  fm_send_ok_line "$T" "key=$key"
 else
   MESSAGE=$*
   if [ -z "${MESSAGE//[[:space:]]/}" ]; then
@@ -1145,6 +1158,7 @@ else
     if [ -n "$RESOLVE_KEYS" ]; then
       fm_send_close_resolved_keys "$RESOLVE_ANSWER_TEXT" || exit 1
     fi
+    fm_send_ok_line "$TARGET_REMOTE_ID" "recorded seq=remote"
     exit 0
   fi
   if [ "$INBOX_PLANE" = 1 ]; then
@@ -1260,6 +1274,8 @@ else
     2) echo "fm-send: doorbell did not reach $T; the steer is durably recorded at $INBOX_RECORD and $ring_retry" >&2 ;;
     3) echo "fm-send: doorbell not typed because the agent in $T has exited; the steer is durably recorded at $INBOX_RECORD for recovery (stuck-crewmate-recovery), and the watcher will not re-ring a dead pane" >&2 ;;
     esac
+    inbox_seq=${INBOX_RECORD##*/}
+    fm_send_ok_line "$INBOX_TASK_ID" "recorded seq=${inbox_seq%.msg}"
     exit 0
   fi
   # Slash commands open a completion popup in some TUIs (verified on codex);
@@ -1398,4 +1414,5 @@ else
   # crewmate actually working instead of the stale idle pane. FM_SEND_SETTLE=0
   # disables it. Scoped to this path only, never the shared submit core.
   [ "${FM_SEND_SETTLE:-1}" = 0 ] || sleep "${FM_SEND_SETTLE:-1}"
+  fm_send_ok_line "$T" submitted
 fi
