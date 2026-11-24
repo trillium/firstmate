@@ -18,6 +18,12 @@
 #       is copied to data/charter.md, newly cloned no-mistakes projects are
 #       initialized, an ignored .fm-secondmate-parent binding is published before
 #       the .fm-secondmate-home identity marker, and data/secondmates.md is updated.
+#       A charter that serves the workhorse queue (scaffolded with --workhorse)
+#       also records the mate's id in config/workhorse-mate, in the seeded home
+#       and in this home, when that id is not the default workhorse-mate, so
+#       the home files to and the mate claims as the same id with nothing
+#       written by hand (bin/fm-workhorse-lib.sh owns the file). This home's
+#       file is left alone, with a note, when it already names another mate.
 #       Seeding is transactional: on validation, clone, init, or registry failure,
 #       generated briefs, new homes, new project clones, and registry edits are
 #       rolled back. Treehouse-acquired homes are returned only when the rollback
@@ -49,6 +55,8 @@ SUB_HOME_PARENT_MARKER=".fm-secondmate-parent"
 . "$SCRIPT_DIR/fm-secondmate-charter-lib.sh"
 # shellcheck source=bin/fm-wake-lib.sh
 . "$SCRIPT_DIR/fm-wake-lib.sh"
+# shellcheck source=bin/fm-workhorse-lib.sh
+. "$SCRIPT_DIR/fm-workhorse-lib.sh"
 
 usage() {
   echo "usage: fm-home-seed.sh <id> <home|-> {<project>...|--no-projects}" >&2
@@ -545,6 +553,8 @@ SEED_SUB_REG_EXISTED=0
 SEED_CHARTER_EXISTED=0
 SEED_MARKER_EXISTED=0
 SEED_PARENT_MARKER_EXISTED=0
+SEED_SUB_WORKHORSE_EXISTED=0
+SEED_PARENT_WORKHORSE_WRITTEN=0
 
 restore_seed_file() {
   local existed=$1 backup=$2 path=$3
@@ -667,11 +677,15 @@ seed_rollback() {
         restore_seed_file "$SEED_PARENT_MARKER_EXISTED" "$SEED_BACKUP_DIR/parent-marker" "$SEED_HOME/$SUB_HOME_PARENT_MARKER"
         restore_seed_file "$SEED_CHARTER_EXISTED" "$SEED_BACKUP_DIR/charter.md" "$SEED_HOME/data/charter.md"
         restore_seed_file "$SEED_SUB_REG_EXISTED" "$SEED_BACKUP_DIR/sub-projects.md" "$SEED_HOME/data/projects.md"
+        restore_seed_file "$SEED_SUB_WORKHORSE_EXISTED" "$SEED_BACKUP_DIR/sub-workhorse-mate" "$SEED_HOME/config/workhorse-mate"
       fi
     fi
   fi
 
   if [ -n "${SEED_BACKUP_DIR:-}" ]; then
+    if [ "$SEED_PARENT_WORKHORSE_WRITTEN" = 1 ]; then
+      restore_seed_file 0 "" "$FM_HOME/config/workhorse-mate"
+    fi
     restore_seed_file "$SEED_PARENT_REG_EXISTED" "$SEED_BACKUP_DIR/parent-secondmates.md" "$REG"
     rm -rf -- "$SEED_BACKUP_DIR" 2>/dev/null || true
   fi
@@ -837,6 +851,38 @@ refuse_projectful_projectless_charter() {
   return 1
 }
 
+# Record the workhorse mate id for a seeded workhorse home (see the header).
+# The seeded home's file always ends up naming <id>, except that a default-id
+# workhorse with no file keeps none. This home's file is written only when it
+# is absent, so a filing home that already names a mate keeps ringing it.
+seed_record_workhorse_mate() {  # <id> <home> <charter-brief>
+  local id=$1 home=$2 brief=$3 current parent_file
+  [ -n "$(brief_section_text "$brief" "Workhorse queue")" ] || return 0
+  current=
+  [ ! -e "$home/config/workhorse-mate" ] || current=$(fm_workhorse_first_line "$home/config/workhorse-mate")
+  if [ "$current" != "$id" ] && { [ "$id" != "$FM_WORKHORSE_DEFAULT_MATE" ] || [ -e "$home/config/workhorse-mate" ]; }; then
+    fm_workhorse_record_mate "$home" "$id" || {
+      echo "error: could not record workhorse mate id $id in $home/config/workhorse-mate" >&2
+      return 1
+    }
+    echo "workhorse mate id $id recorded in $home/config/workhorse-mate" >&2
+  fi
+  [ "$id" != "$FM_WORKHORSE_DEFAULT_MATE" ] || return 0
+  parent_file="$FM_HOME/config/workhorse-mate"
+  if [ -e "$parent_file" ]; then
+    current=$(fm_workhorse_first_line "$parent_file")
+    [ "$current" = "$id" ] \
+      || echo "note: $parent_file already names '$current', so this home keeps ringing and addressing that mate by default; file to this one with bin/fm-workhorse-file.sh --to $id, or edit the file" >&2
+    return 0
+  fi
+  fm_workhorse_record_mate "$FM_HOME" "$id" || {
+    echo "error: could not record workhorse mate id $id in $parent_file" >&2
+    return 1
+  }
+  SEED_PARENT_WORKHORSE_WRITTEN=1
+  echo "workhorse mate id $id recorded in $parent_file" >&2
+}
+
 seed_home() {
   local id=$1 requested_home=$2 requested_abs home projects_csv project project_dst charter_summary charter_scope
   local no_projects=0 arg
@@ -890,6 +936,8 @@ seed_home() {
   SEED_SUB_REG_EXISTED=0
   SEED_CHARTER_EXISTED=0
   SEED_MARKER_EXISTED=0
+  SEED_SUB_WORKHORSE_EXISTED=0
+  SEED_PARENT_WORKHORSE_WRITTEN=0
   if [ -f "$REG" ]; then
     SEED_PARENT_REG_EXISTED=1
     cp "$REG" "$SEED_BACKUP_DIR/parent-secondmates.md"
@@ -937,6 +985,10 @@ seed_home() {
     SEED_PARENT_MARKER_EXISTED=1
     cp "$home/$SUB_HOME_PARENT_MARKER" "$SEED_BACKUP_DIR/parent-marker"
   fi
+  if [ -f "$home/config/workhorse-mate" ]; then
+    SEED_SUB_WORKHORSE_EXISTED=1
+    cp "$home/config/workhorse-mate" "$SEED_BACKUP_DIR/sub-workhorse-mate"
+  fi
   SEED_HOME_BACKED_UP=1
 
   if [ ! -f "$SEED_PARENT_BRIEF" ]; then
@@ -983,6 +1035,7 @@ seed_home() {
   done
 
   cp "$SEED_PARENT_BRIEF" "$home/data/charter.md"
+  seed_record_workhorse_mate "$id" "$home" "$SEED_PARENT_BRIEF" || return 1
 
   projects_csv=$(join_projects "$@")
   # Durable record of this home's route to its parent, written once here next

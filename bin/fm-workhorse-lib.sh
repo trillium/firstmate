@@ -37,6 +37,9 @@
 # .fm-secondmate-home marker: a home's secondmate id need not be the id it
 # serves the queue under. A source that names an invalid id, or a config file
 # with no id in it, is refused instead of skipped.
+# bin/fm-home-seed.sh writes config/workhorse-mate for a workhorse it seeds
+# under a non-default id, through fm_workhorse_record_mate, so that step is not
+# manual for a locally seeded home.
 # fm_workhorse_task_as runs one store call as that mate by setting BEADS_ACTOR
 # and BD_ACTOR for it, because the store refuses to close a bead whose assignee
 # is not the acting actor and an ambient value of either variable would
@@ -164,6 +167,21 @@ fm_workhorse_mate_id() {  # <home> [<explicit-id>]
     return 1
   }
   printf '%s\n' "$id"
+}
+
+# Record <mate-id> as the workhorse mate of <home>: write it as the one line of
+# <home>/config/workhorse-mate, replacing the file whole. Returns 1, leaving
+# any existing file as it was, when the id is not valid or cannot be written.
+fm_workhorse_record_mate() {  # <home> <mate-id>
+  local file="$1/config/workhorse-mate" tmp
+  fm_workhorse_valid_mate_id "$2" || return 1
+  mkdir -p "$1/config" 2>/dev/null || return 1
+  tmp="$file.tmp.$$"
+  if printf '%s\n' "$2" >"$tmp" 2>/dev/null && mv -f -- "$tmp" "$file" 2>/dev/null; then
+    return 0
+  fi
+  rm -f -- "$tmp" 2>/dev/null
+  return 1
 }
 
 # 0 when a source names the workhorse mate for <home> (an explicit id,

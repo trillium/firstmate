@@ -53,6 +53,7 @@ If you scaffold without `FM_SECONDMATE_CHARTER`, replace the `{TASK}` placeholde
 Pass `--no-projects` instead of a project list to scaffold a project-less charter for a domain whose subject is the firstmate repo itself, whose home is a firstmate worktree and whose crews take pooled worktrees of the same repo.
 `--no-projects` is mutually exclusive with a project list, and omitting both still fails loudly, so an accidental omission is never mistaken for a deliberate project-less seed.
 Add `--workhorse` to a charter that serves the `workhorse` bead queue: it adds the charter section that has the mate run `bin/fm-workhorse-claim.sh list` at session start, after every relaunch, and on every heartbeat.
+Seeding that charter with `bin/fm-home-seed.sh` under an id other than `workhorse-mate` records the id in both homes' `config/workhorse-mate`; a remote seed does not, so write the file by hand in both homes ([`docs/configuration.md` "Workhorse mate"](../../../docs/configuration.md#workhorse-mate-configworkhorse-mate)).
 Re-seeding a populated home as project-less is refused non-destructively when the home contains project clones or `data/projects.md` entries.
 Retire or clean that home first, and re-scaffold a stale project-bearing charter with `--no-projects` before seeding.
 Keep custom charter text focused on the persistent responsibility, available project clones, and genuinely domain-specific hard rules.
