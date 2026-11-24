@@ -8,7 +8,7 @@
 #   fm-test-run.sh --all
 #   fm-test-run.sh --family <name>
 #   fm-test-run.sh --changed [--base <git-ref>]
-#   fm-test-run.sh --lane portable-parallel-1|portable-parallel-2|portable-serial
+#   fm-test-run.sh --lane portable-parallel-1|portable-parallel-2|portable-parallel-3|portable-parallel-4|portable-serial
 #   fm-test-run.sh --lane portable-serial-<k>of<n>   (one CI serial shard)
 #   fm-test-run.sh --proven-isolated
 #   fm-test-run.sh tests/<name>.test.sh [more scripts...]
@@ -41,7 +41,7 @@
 #   --list          print selected script paths (one per line) and exit 0
 #   --list-scheduled
 #                   print selected paths longest-hint-first and exit 0.
-#                   Only --lane portable-parallel-1 or portable-parallel-2 uses
+#                   Only --lane portable-parallel-1 through portable-parallel-4 uses
 #                   parallel hints, falling back to serial weights if missing.
 #                   Every other selection uses serial weights alone.
 #                   Equal weights are ordered by path under LC_ALL=C.
@@ -222,7 +222,7 @@ CHANGED_DEFAULT_TIMEOUT_SECS=1500
 
 # How many separate-runner shards the portable serial remainder splits into.
 # One owner: CI lane names carry this count and are refused when they disagree.
-PORTABLE_SERIAL_SHARDS=15
+PORTABLE_SERIAL_SHARDS=6
 
 # Conservative balance hint for a portable-serial script with no measurement.
 # Rounded above the current CI mean, including the capability-skipped scripts.
@@ -585,6 +585,8 @@ list_known_lanes() {
   local i
   printf '%s\n' portable-parallel-1
   printf '%s\n' portable-parallel-2
+  printf '%s\n' portable-parallel-3
+  printf '%s\n' portable-parallel-4
   printf '%s\n' portable-serial
   i=1
   while [ "$i" -le "$PORTABLE_SERIAL_SHARDS" ]; do
@@ -599,31 +601,113 @@ list_known_lanes() {
 # isolation proof archive.
 list_proven_isolated() {
   cat <<'EOF'
+tests/fm-account-fingerprint.test.sh
+tests/fm-agy-harness.test.sh
 tests/fm-arm-pretool-check.test.sh
+tests/fm-ask-user-authority.test.sh
 tests/fm-backend-herdr.test.sh
 tests/fm-backend-t3code.test.sh
+tests/fm-backlog-atomicity.test.sh
+tests/fm-bearings-board.test.sh
+tests/fm-bootstrap-network-parallel.test.sh
+tests/fm-bootstrap.test.sh
+tests/fm-branch-supervision.test.sh
 tests/fm-brief.test.sh
+tests/fm-busy-adapter-wiring.test.sh
+tests/fm-busy-state.test.sh
+tests/fm-calm-claude-mod.test.sh
+tests/fm-capacity-auto.test.sh
+tests/fm-capacity.test.sh
 tests/fm-captain-hold-lifecycle.test.sh
 tests/fm-cd-pretool-check.test.sh
+tests/fm-check-unregister.test.sh
+tests/fm-classify-corr-token.test.sh
+tests/fm-classify-decision-key.test.sh
+tests/fm-claude-account-quota.test.sh
+tests/fm-claude-stop-autoarm.test.sh
+tests/fm-commandcode-harness.test.sh
 tests/fm-composer-ghost.test.sh
 tests/fm-composer-lib.test.sh
+tests/fm-cortex-harness.test.sh
 tests/fm-crew-state.test.sh
+tests/fm-cursor-harness.test.sh
+tests/fm-devin-harness.test.sh
+tests/fm-dispatch-resolve.test.sh
+tests/fm-documentation-audiences.test.sh
+tests/fm-dod-lib.test.sh
 tests/fm-ensure-agents-md.test.sh
+tests/fm-fleet-sync.test.sh
+tests/fm-forge-detect.test.sh
+tests/fm-fork-free-helpers.test.sh
+tests/fm-gitignore-config.test.sh
+tests/fm-gotmp.test.sh
 tests/fm-grok-harness.test.sh
+tests/fm-harness-adapter-references.test.sh
+tests/fm-harness-precedence.test.sh
 tests/fm-herdr-lab.test.sh
+tests/fm-install-herdr.test.sh
+tests/fm-kimi-harness.test.sh
+tests/fm-kiro-harness.test.sh
+tests/fm-lane-vitals.test.sh
 tests/fm-lint.test.sh
+tests/fm-live-gate.test.sh
+tests/fm-merge-local.test.sh
+tests/fm-muse-harness.test.sh
+tests/fm-no-mistakes-required.test.sh
+tests/fm-omp-harness.test.sh
+tests/fm-peek-remote.test.sh
+tests/fm-pending-reply.test.sh
+tests/fm-pi-branch-extension.test.sh
 tests/fm-pi-primary-types.test.sh
+tests/fm-pipeline-spend.test.sh
+tests/fm-polytoken-harness.test.sh
+tests/fm-pr-health.test.sh
 tests/fm-pr-merge.test.sh
+tests/fm-pr-reviewers.test.sh
+tests/fm-pr-state.test.sh
+tests/fm-procevent-extension-errors.test.sh
+tests/fm-procevent-quota.test.sh
+tests/fm-procevent-when.test.sh
+tests/fm-procevent.test.sh
+tests/fm-project-mode.test.sh
+tests/fm-project-origin.test.sh
+tests/fm-public-followup.test.sh
+tests/fm-question-tool-pretool-check.test.sh
+tests/fm-quota-choose.test.sh
+tests/fm-read-repetition.test.sh
+tests/fm-remote-entrypoint.test.sh
+tests/fm-remote-inherit-generation.test.sh
+tests/fm-remote-secondmate-parent-binding.test.sh
 tests/fm-review-diff.test.sh
+tests/fm-rovo-harness.test.sh
 tests/fm-send-popup-settle.test.sh
+tests/fm-send-remote-delivery.test.sh
 tests/fm-send-settle.test.sh
 tests/fm-send-strict.test.sh
+tests/fm-sessionstart-nudge.test.sh
 tests/fm-spawn-batch.test.sh
+tests/fm-spawn-pool-base-freshen.test.sh
+tests/fm-subagent-pretool-check.test.sh
 tests/fm-supervision-instructions.test.sh
 tests/fm-t3-mcp.test.sh
+tests/fm-tangle-guard.test.sh
+tests/fm-task-delivery.test.sh
+tests/fm-teardown.test.sh
+tests/fm-test-fixture-cleanup.test.sh
+tests/fm-test-isolation-proof.test.sh
+tests/fm-test-linux.test.sh
 tests/fm-test-run.test.sh
+tests/fm-test-tap-verify.test.sh
+tests/fm-timeout-lib.test.sh
 tests/fm-tmux-submit-busy.test.sh
+tests/fm-trace-context-lib.test.sh
 tests/fm-transition-lib.test.sh
+tests/fm-update.test.sh
+tests/fm-vendor-auth-probe.test.sh
+tests/fm-voice-relay.test.sh
+tests/fm-wake-drain-open-decisions-cursor.test.sh
+tests/fm-wake-drain-open-decisions.test.sh
+tests/fm-wake-drain-outcome-backstop.test.sh
 tests/fm-x-mode.test.sh
 EOF
 }
@@ -633,31 +717,113 @@ EOF
 # refresh procedure are owned by docs/fm-test-portable-shards.md.
 portable_parallel_weight_hints() {
   cat <<'EOF'
+tests/fm-account-fingerprint.test.sh 6054
+tests/fm-agy-harness.test.sh 116350
 tests/fm-arm-pretool-check.test.sh 33778
+tests/fm-ask-user-authority.test.sh 616
 tests/fm-backend-herdr.test.sh 36331
 tests/fm-backend-t3code.test.sh 239245
+tests/fm-backlog-atomicity.test.sh 804117
+tests/fm-bearings-board.test.sh 107172
+tests/fm-bootstrap-network-parallel.test.sh 188492
+tests/fm-bootstrap.test.sh 729195
+tests/fm-branch-supervision.test.sh 65979
 tests/fm-brief.test.sh 10594
+tests/fm-busy-adapter-wiring.test.sh 261295
+tests/fm-busy-state.test.sh 18039
+tests/fm-calm-claude-mod.test.sh 8737
+tests/fm-capacity-auto.test.sh 55980
+tests/fm-capacity.test.sh 30186
 tests/fm-captain-hold-lifecycle.test.sh 343658
 tests/fm-cd-pretool-check.test.sh 16801
+tests/fm-check-unregister.test.sh 1174
+tests/fm-classify-corr-token.test.sh 38033
+tests/fm-classify-decision-key.test.sh 5952
+tests/fm-claude-account-quota.test.sh 6068
+tests/fm-claude-stop-autoarm.test.sh 170405
+tests/fm-commandcode-harness.test.sh 21404
 tests/fm-composer-ghost.test.sh 2292
 tests/fm-composer-lib.test.sh 9521
+tests/fm-cortex-harness.test.sh 17160
 tests/fm-crew-state.test.sh 82058
+tests/fm-cursor-harness.test.sh 7460
+tests/fm-devin-harness.test.sh 9000
+tests/fm-dispatch-resolve.test.sh 74437
+tests/fm-documentation-audiences.test.sh 2586
+tests/fm-dod-lib.test.sh 14892
 tests/fm-ensure-agents-md.test.sh 895
+tests/fm-fleet-sync.test.sh 154498
+tests/fm-forge-detect.test.sh 966
+tests/fm-fork-free-helpers.test.sh 8790
+tests/fm-gitignore-config.test.sh 400
+tests/fm-gotmp.test.sh 6914
 tests/fm-grok-harness.test.sh 7666
+tests/fm-harness-adapter-references.test.sh 201
+tests/fm-harness-precedence.test.sh 13795
 tests/fm-herdr-lab.test.sh 18325
+tests/fm-install-herdr.test.sh 712
+tests/fm-kimi-harness.test.sh 186322
+tests/fm-kiro-harness.test.sh 57140
+tests/fm-lane-vitals.test.sh 5219
 tests/fm-lint.test.sh 252498
+tests/fm-live-gate.test.sh 23885
+tests/fm-merge-local.test.sh 34889
+tests/fm-muse-harness.test.sh 125081
+tests/fm-no-mistakes-required.test.sh 409
+tests/fm-omp-harness.test.sh 113051
+tests/fm-peek-remote.test.sh 2122
+tests/fm-pending-reply.test.sh 88796
+tests/fm-pi-branch-extension.test.sh 196886
 tests/fm-pi-primary-types.test.sh 5426
+tests/fm-pipeline-spend.test.sh 16162
+tests/fm-polytoken-harness.test.sh 46566
+tests/fm-pr-health.test.sh 145314
 tests/fm-pr-merge.test.sh 300199
+tests/fm-pr-reviewers.test.sh 910
+tests/fm-pr-state.test.sh 2661
+tests/fm-procevent-extension-errors.test.sh 136158
+tests/fm-procevent-quota.test.sh 24925
+tests/fm-procevent-when.test.sh 43940
+tests/fm-procevent.test.sh 510258
+tests/fm-project-mode.test.sh 1679
+tests/fm-project-origin.test.sh 921
+tests/fm-public-followup.test.sh 714817
+tests/fm-question-tool-pretool-check.test.sh 2202
+tests/fm-quota-choose.test.sh 6128
+tests/fm-read-repetition.test.sh 1097
+tests/fm-remote-entrypoint.test.sh 462
+tests/fm-remote-inherit-generation.test.sh 10646
+tests/fm-remote-secondmate-parent-binding.test.sh 124880
 tests/fm-review-diff.test.sh 4134
+tests/fm-rovo-harness.test.sh 31459
 tests/fm-send-popup-settle.test.sh 6624
+tests/fm-send-remote-delivery.test.sh 93666
 tests/fm-send-settle.test.sh 2310
 tests/fm-send-strict.test.sh 4804
+tests/fm-sessionstart-nudge.test.sh 288832
 tests/fm-spawn-batch.test.sh 2987
+tests/fm-spawn-pool-base-freshen.test.sh 513670
+tests/fm-subagent-pretool-check.test.sh 5178
 tests/fm-supervision-instructions.test.sh 809
 tests/fm-t3-mcp.test.sh 57613
+tests/fm-tangle-guard.test.sh 43553
+tests/fm-task-delivery.test.sh 194456
+tests/fm-teardown.test.sh 1099243
+tests/fm-test-fixture-cleanup.test.sh 3440
+tests/fm-test-isolation-proof.test.sh 9821
+tests/fm-test-linux.test.sh 1269
 tests/fm-test-run.test.sh 156781
+tests/fm-test-tap-verify.test.sh 876
+tests/fm-timeout-lib.test.sh 39259
 tests/fm-tmux-submit-busy.test.sh 2600
+tests/fm-trace-context-lib.test.sh 566
 tests/fm-transition-lib.test.sh 101
+tests/fm-update.test.sh 87923
+tests/fm-vendor-auth-probe.test.sh 50213
+tests/fm-voice-relay.test.sh 32395
+tests/fm-wake-drain-open-decisions-cursor.test.sh 76544
+tests/fm-wake-drain-open-decisions.test.sh 14018
+tests/fm-wake-drain-outcome-backstop.test.sh 43531
 tests/fm-x-mode.test.sh 29896
 EOF
 }
@@ -680,38 +846,132 @@ portable_parallel_lane_weight() {
 # its own header owns temporary dependency provisioning.
 list_portable_parallel_1() {
   cat <<'EOF'
-tests/fm-captain-hold-lifecycle.test.sh
+tests/fm-teardown.test.sh
+tests/fm-pr-merge.test.sh
 tests/fm-backend-t3code.test.sh
-tests/fm-crew-state.test.sh
-tests/fm-t3-mcp.test.sh
-tests/fm-arm-pretool-check.test.sh
+tests/fm-claude-stop-autoarm.test.sh
+tests/fm-pr-health.test.sh
+tests/fm-agy-harness.test.sh
+tests/fm-wake-drain-open-decisions-cursor.test.sh
+tests/fm-branch-supervision.test.sh
+tests/fm-vendor-auth-probe.test.sh
+tests/fm-wake-drain-outcome-backstop.test.sh
+tests/fm-voice-relay.test.sh
+tests/fm-x-mode.test.sh
 tests/fm-herdr-lab.test.sh
 tests/fm-cd-pretool-check.test.sh
-tests/fm-grok-harness.test.sh
-tests/fm-pi-primary-types.test.sh
-tests/fm-review-diff.test.sh
+tests/fm-wake-drain-open-decisions.test.sh
+tests/fm-fork-free-helpers.test.sh
+tests/fm-cursor-harness.test.sh
+tests/fm-account-fingerprint.test.sh
+tests/fm-subagent-pretool-check.test.sh
+tests/fm-spawn-batch.test.sh
 tests/fm-tmux-submit-busy.test.sh
 tests/fm-composer-ghost.test.sh
-tests/fm-transition-lib.test.sh
+tests/fm-check-unregister.test.sh
+tests/fm-project-origin.test.sh
+tests/fm-supervision-instructions.test.sh
+tests/fm-no-mistakes-required.test.sh
 EOF
 }
 
 # Portable parallel shard 2: the complementary LPT half of the proven set.
 list_portable_parallel_2() {
   cat <<'EOF'
-tests/fm-pr-merge.test.sh
+tests/fm-backlog-atomicity.test.sh
+tests/fm-captain-hold-lifecycle.test.sh
+tests/fm-sessionstart-nudge.test.sh
+tests/fm-pi-branch-extension.test.sh
+tests/fm-kimi-harness.test.sh
+tests/fm-procevent-extension-errors.test.sh
+tests/fm-omp-harness.test.sh
+tests/fm-update.test.sh
+tests/fm-kiro-harness.test.sh
+tests/fm-polytoken-harness.test.sh
+tests/fm-tangle-guard.test.sh
+tests/fm-arm-pretool-check.test.sh
+tests/fm-rovo-harness.test.sh
+tests/fm-busy-state.test.sh
+tests/fm-cortex-harness.test.sh
+tests/fm-remote-inherit-generation.test.sh
+tests/fm-test-isolation-proof.test.sh
+tests/fm-calm-claude-mod.test.sh
+tests/fm-quota-choose.test.sh
+tests/fm-pi-primary-types.test.sh
+tests/fm-send-strict.test.sh
+tests/fm-send-settle.test.sh
+tests/fm-project-mode.test.sh
+tests/fm-read-repetition.test.sh
+tests/fm-test-tap-verify.test.sh
+tests/fm-trace-context-lib.test.sh
+tests/fm-gitignore-config.test.sh
+EOF
+}
+
+# Portable parallel shard 3: LPT balance of the proven-isolated set.
+list_portable_parallel_3() {
+  cat <<'EOF'
+tests/fm-bootstrap.test.sh
+tests/fm-procevent.test.sh
 tests/fm-lint.test.sh
+tests/fm-bootstrap-network-parallel.test.sh
 tests/fm-test-run.test.sh
+tests/fm-muse-harness.test.sh
+tests/fm-bearings-board.test.sh
+tests/fm-crew-state.test.sh
+tests/fm-t3-mcp.test.sh
+tests/fm-capacity-auto.test.sh
+tests/fm-classify-corr-token.test.sh
 tests/fm-backend-herdr.test.sh
-tests/fm-x-mode.test.sh
+tests/fm-procevent-quota.test.sh
+tests/fm-live-gate.test.sh
+tests/fm-pipeline-spend.test.sh
+tests/fm-harness-precedence.test.sh
+tests/fm-devin-harness.test.sh
+tests/fm-gotmp.test.sh
+tests/fm-claude-account-quota.test.sh
+tests/fm-lane-vitals.test.sh
+tests/fm-test-fixture-cleanup.test.sh
+tests/fm-pr-state.test.sh
+tests/fm-question-tool-pretool-check.test.sh
+tests/fm-test-linux.test.sh
+tests/fm-pr-reviewers.test.sh
+tests/fm-install-herdr.test.sh
+tests/fm-remote-entrypoint.test.sh
+EOF
+}
+
+# Portable parallel shard 4: LPT balance of the proven-isolated set.
+list_portable_parallel_4() {
+  cat <<'EOF'
+tests/fm-public-followup.test.sh
+tests/fm-spawn-pool-base-freshen.test.sh
+tests/fm-busy-adapter-wiring.test.sh
+tests/fm-task-delivery.test.sh
+tests/fm-fleet-sync.test.sh
+tests/fm-remote-secondmate-parent-binding.test.sh
+tests/fm-send-remote-delivery.test.sh
+tests/fm-pending-reply.test.sh
+tests/fm-dispatch-resolve.test.sh
+tests/fm-procevent-when.test.sh
+tests/fm-timeout-lib.test.sh
+tests/fm-merge-local.test.sh
+tests/fm-capacity.test.sh
+tests/fm-commandcode-harness.test.sh
+tests/fm-dod-lib.test.sh
 tests/fm-brief.test.sh
 tests/fm-composer-lib.test.sh
+tests/fm-grok-harness.test.sh
 tests/fm-send-popup-settle.test.sh
-tests/fm-send-strict.test.sh
-tests/fm-spawn-batch.test.sh
-tests/fm-send-settle.test.sh
+tests/fm-classify-decision-key.test.sh
+tests/fm-review-diff.test.sh
+tests/fm-documentation-audiences.test.sh
+tests/fm-peek-remote.test.sh
+tests/fm-forge-detect.test.sh
 tests/fm-ensure-agents-md.test.sh
-tests/fm-supervision-instructions.test.sh
+tests/fm-ask-user-authority.test.sh
+tests/fm-harness-adapter-references.test.sh
+tests/fm-transition-lib.test.sh
 EOF
 }
 
@@ -1264,6 +1524,20 @@ select_lane() {
         found=1
       done < <(list_portable_parallel_2)
       ;;
+    portable-parallel-3)
+      while IFS= read -r s; do
+        [ -n "$s" ] || continue
+        add_script "$s"
+        found=1
+      done < <(list_portable_parallel_3)
+      ;;
+    portable-parallel-4)
+      while IFS= read -r s; do
+        [ -n "$s" ] || continue
+        add_script "$s"
+        found=1
+      done < <(list_portable_parallel_4)
+      ;;
     portable-serial)
       while IFS= read -r s; do
         [ -n "$s" ] || continue
@@ -1295,7 +1569,7 @@ select_lane() {
 
 run_coverage_guard() {
   local tmp missing extra a b shard unhinted serial_total serial_ms serial_max_ms=0
-  local p1_ms p1_unhinted p2_ms p2_unhinted parallel_max_ms parallel_imbalance_ms
+  local p1_ms p1_unhinted p2_ms p2_unhinted p3_ms p3_unhinted p4_ms p4_unhinted parallel_max_ms parallel_min_ms parallel_imbalance_ms
   local -a saved_scripts=()
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/fm-test-coverage.XXXXXX")
 
@@ -1303,15 +1577,17 @@ run_coverage_guard() {
   list_proven_isolated | LC_ALL=C sort -u >"$tmp/proven"
   list_portable_parallel_1 | LC_ALL=C sort -u >"$tmp/s1"
   list_portable_parallel_2 | LC_ALL=C sort -u >"$tmp/s2"
+  list_portable_parallel_3 | LC_ALL=C sort -u >"$tmp/s3"
+  list_portable_parallel_4 | LC_ALL=C sort -u >"$tmp/s4"
 
-  cat "$tmp/s1" "$tmp/s2" | LC_ALL=C sort | uniq -d >"$tmp/shard_dups"
+  cat "$tmp/s1" "$tmp/s2" "$tmp/s3" "$tmp/s4" | LC_ALL=C sort | uniq -d >"$tmp/shard_dups"
   if [ -s "$tmp/shard_dups" ]; then
     log "coverage guard: portable parallel shards share scripts:"
     cat "$tmp/shard_dups" >&2
     rm -rf "$tmp"
     return 1
   fi
-  cat "$tmp/s1" "$tmp/s2" | LC_ALL=C sort -u >"$tmp/shards_union"
+  cat "$tmp/s1" "$tmp/s2" "$tmp/s3" "$tmp/s4" | LC_ALL=C sort -u >"$tmp/shards_union"
   missing=$(LC_ALL=C comm -23 "$tmp/proven" "$tmp/shards_union" || true)
   extra=$(LC_ALL=C comm -13 "$tmp/proven" "$tmp/shards_union" || true)
   if [ -n "$missing" ] || [ -n "$extra" ]; then
@@ -1438,10 +1714,15 @@ run_coverage_guard() {
   # header for the distinction between packed weights and measured job time.
   read -r p1_ms p1_unhinted <<<"$(list_portable_parallel_1 | portable_parallel_lane_weight)"
   read -r p2_ms p2_unhinted <<<"$(list_portable_parallel_2 | portable_parallel_lane_weight)"
+  read -r p3_ms p3_unhinted <<<"$(list_portable_parallel_3 | portable_parallel_lane_weight)"
+  read -r p4_ms p4_unhinted <<<"$(list_portable_parallel_4 | portable_parallel_lane_weight)"
   parallel_max_ms=$p1_ms
-  [ "$p2_ms" -le "$parallel_max_ms" ] || parallel_max_ms=$p2_ms
-  parallel_imbalance_ms=$((p1_ms - p2_ms))
-  [ "$parallel_imbalance_ms" -ge 0 ] || parallel_imbalance_ms=$((-parallel_imbalance_ms))
+  parallel_min_ms=$p1_ms
+  for a in "$p2_ms" "$p3_ms" "$p4_ms"; do
+    [ "$a" -le "$parallel_max_ms" ] || parallel_max_ms=$a
+    [ "$a" -ge "$parallel_min_ms" ] || parallel_min_ms=$a
+  done
+  parallel_imbalance_ms=$((parallel_max_ms - parallel_min_ms))
 
   printf 'FM_TEST_COVERAGE ok total=%s parallel=%s parallel_max_ms=%s parallel_imbalance_ms=%s parallel_unhinted=%s serial=%s serial_shards=%s serial_unhinted=%s serial_max_ms=%s serial_budget_ms=%s herdr=%s\n' \
     "$(wc -l <"$tmp/all" | tr -d ' ')" \
@@ -2806,7 +3087,7 @@ if [ "$LIST_ONLY" -eq 1 ] || [ "$LIST_SCHEDULED" -eq 1 ]; then
   if [ "$LIST_SCHEDULED" -eq 1 ]; then
     for s in "${SCRIPTS[@]+"${SCRIPTS[@]}"}"; do
       case "$MODE:$LANE" in
-        lane:portable-parallel-1|lane:portable-parallel-2)
+        lane:portable-parallel-[1-4])
           printf '%s\t%s\n' "$(portable_parallel_weight_for "$s")" "$s"
           ;;
         *)
