@@ -47,6 +47,7 @@ Check the worker's real location with `/proc/<pid>/cwd`, never the path the dial
 Grok Build 1.0.70 and 1.0.77 ask `Do you trust the contents of this directory?`, with `Yes, proceed` and `No, quit`.
 1.0.70 prints an `Enter or y to trust` hint; 1.0.77 drops that hint and prints each option's key after its label (`Yes, proceed    y` / `No, quit    n`).
 `../../../bin/fm-grok-trust-lib.sh` owns the complete-dialog predicate, matched on the visible pane only, and accepts either complete rendering.
+The predicates fold all whitespace first, so a narrow pane that hard-wraps the dialog mid-phrase still reads as the complete dialog and is answered rather than left up until the readiness poll times out.
 `../../../bin/fm-spawn.sh` sends `y` on every poll that predicate matches, then requires a later visible capture with the dialog gone and two consecutive ready, dialog-free captures before it reports success.
 An already trusted directory never shows the dialog, and the same gate accepts an empty composer or the idle `Shift+Tab:mode` footer.
 `../../../bin/fm-send.sh` carries only Escape, Enter, and C-c, so `y` is the launch gate's backend key send and not an `fm-send` key.

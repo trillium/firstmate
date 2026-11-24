@@ -19,13 +19,24 @@
 # patterns compare the captured bytes, including newlines, without a regex
 # dialect.
 
+# grok_trust_flatten <plain-pane-capture>
+# Prints the capture with every run of whitespace, newlines included, folded to
+# one space. Grok hard-wraps the dialog to the pane width, so a narrow pane can
+# split any phrase below across rows ("posing security" / "risks."); matching
+# the flattened text keeps a wrapped dialog from reading as a partial paint
+# that is neither answered nor ready.
+grok_trust_flatten() {
+  printf '%s' "$1" | tr -s '[:space:]' ' '
+}
+
 # grok_trust_dialog_is_visible <plain-pane-capture>
 # True only for the complete directory dialog (1.0.70 or 1.0.77). On success
 # GROK_TRUST_AFFIRMATIVE and GROK_TRUST_NEGATIVE name the options, so a
 # diagnostic can quote the wording the pane actually showed.
 # shellcheck disable=SC2034 # Output globals read by the sourcing caller.
 grok_trust_dialog_is_visible() {
-  local pane=$1 hint70=0 keyed77=0
+  local pane hint70=0 keyed77=0
+  pane=$(grok_trust_flatten "$1")
   GROK_TRUST_AFFIRMATIVE=''
   GROK_TRUST_NEGATIVE=''
   case "$pane" in *'Do you trust the contents of this directory?'*) ;; *) return 1 ;; esac
@@ -56,7 +67,9 @@ grok_trust_dialog_is_visible() {
 # "Trust this folder?" is the older prompt. It is not answered, and it is
 # not a ready session either.
 grok_trust_marker_is_present() {
-  case "$1" in
+  local pane
+  pane=$(grok_trust_flatten "$1")
+  case "$pane" in
     *'Do you trust the contents of this directory?'* | \
       *'posing security risks.'* | \
       *'Enter or y'* | \
