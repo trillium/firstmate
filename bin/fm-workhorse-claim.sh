@@ -123,7 +123,7 @@ cmd_claim() {
     bead=$(printf '%s' "$json" | jq -r '.[0].id // empty')
     [ -n "$bead" ] || { echo "no unclaimed workhorse beads"; exit 0; }
   fi
-  rec=$(fm_workhorse_bead_json "$bead") || exit 2
+  rec=$(fm_workhorse_bead_json "$bead") || exit $?
   printf '%s' "$rec" | jq -e '.status == "open" and ((.assignee // "") == "")' >/dev/null \
     || refuse "bead $bead is not unclaimed (status $(printf '%s' "$rec" | jq -r '.status'), assignee '$(printf '%s' "$rec" | jq -r '.assignee // ""')')"
   desc=$(printf '%s' "$rec" | jq -r '.description // ""')

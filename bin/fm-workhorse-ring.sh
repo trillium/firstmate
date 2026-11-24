@@ -5,7 +5,8 @@
 #
 # Reads the bead back from the pinned task store first (bin/fm-workhorse-lib.sh)
 # and refuses a bead that is absent or lacks the `workhorse` label, so a
-# doorbell is never rung for nothing. It then sends one line through
+# doorbell is never rung for nothing; a store that cannot be read is a store
+# failure, not a missing bead. It then sends one line through
 # bin/fm-send.sh to the workhorse mate, with FM_HOME explicit: the home that
 # records the mate is FM_WORKHORSE_HOME, else FM_HOME, and neither being set
 # is refused, because fm-send would otherwise resolve the target against a
@@ -19,8 +20,8 @@
 # mate never answers; fm-send's exit 0 means the steer is durably recorded in
 # the mate's inbox. Any other exit is reported as unconfirmed with fm-send's
 # own output, and this script exits 3 so the caller never mistakes a lost
-# doorbell for a delivered one. Exit 2 is a refused request and 1 a store
-# failure.
+# doorbell for a delivered one. Exit 2 is a refused request (no home, an
+# unusable id, an absent or unlabelled bead) and 1 a store failure.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,7 +55,7 @@ HOME_DIR=${FM_WORKHORSE_HOME:-${FM_HOME:-}}
 MATE=$(fm_workhorse_mate_id "$HOME_DIR") || exit 2
 
 fm_workhorse_store_check || exit 1
-fm_workhorse_bead_json "$BEAD" >/dev/null || exit 1
+fm_workhorse_bead_json "$BEAD" >/dev/null || exit $?
 
 LINE="workhorse bead $BEAD filed: run bin/fm-workhorse-claim.sh list, claim it, and build it"
 out=$(FM_HOME="$HOME_DIR" "$SCRIPT_DIR/fm-send.sh" "$MATE" "$LINE" 2>&1) && rc=0 || rc=$?

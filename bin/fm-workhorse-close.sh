@@ -70,7 +70,7 @@ done
 fm_workhorse_valid_bead_id "$BEAD" || refuse "'$BEAD' is not a valid bead id"
 MATE=$(fm_workhorse_mate_id "${FM_HOME:-}" "$AS") || exit 2
 fm_workhorse_store_check || exit 1
-REC=$(fm_workhorse_bead_json "$BEAD") || exit 2
+REC=$(fm_workhorse_bead_json "$BEAD") || exit $?
 STATUS=$(printf '%s' "$REC" | jq -r '.status')
 [ "$STATUS" = in_progress ] || refuse "bead $BEAD is $STATUS; only a claimed (in_progress) workhorse bead can be closed"
 ASSIGNEE=$(printf '%s' "$REC" | jq -r '.assignee // ""')

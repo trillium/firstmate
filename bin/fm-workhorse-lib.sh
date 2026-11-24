@@ -133,18 +133,46 @@ fm_workhorse_valid_bead_id() {  # <id>
   printf '%s' "$1" | grep -Eq '^[a-z0-9][a-z0-9._-]{0,63}$'
 }
 
-# Print the bead as one JSON object, refusing when it does not exist, is not in
-# the pinned store, or does not carry the workhorse label.
-fm_workhorse_bead_json() {  # <bead-id>
+# 0 when the pinned store answers and holds no bead <bead-id>; 1 when it holds
+# one or could not be asked. This is the independent question that tells an
+# absent bead from a store that is down: `show` fails the same way for both,
+# while a list filtered to the id answers `[]` only from a store that is up.
+fm_workhorse_store_lacks() {  # <bead-id>
   local id=$1 out
+  out=$(fm_workhorse_task list --id "$id" --all --json -n 0 2>/dev/null) || return 1
+  printf '%s' "$out" | jq -e --arg id "$id" 'type == "array" and all(.[]; .id != $id)' >/dev/null 2>&1
+}
+
+# Print the bead as one JSON object. Returns 2, a refused request, when the id
+# is not valid, the pinned store holds no such bead, or the bead does not carry
+# the workhorse label; returns 1, a store failure, when the store could not be
+# read or answered with no readable record, printing the store's own error.
+# Callers exit with the code this returns.
+fm_workhorse_bead_json() {  # <bead-id>
+  local id=$1 out err rc=0
   fm_workhorse_valid_bead_id "$id" || {
     echo "error: '$id' is not a valid bead id" >&2
+    return 2
+  }
+  err=$(mktemp "${TMPDIR:-/tmp}/fm-workhorse-show.XXXXXX") || {
+    echo "error: cannot create a temporary file to read bead $id" >&2
     return 1
   }
-  out=$(fm_workhorse_task show "$id" --json 2>/dev/null) || {
-    echo "error: bead $id was not found in the pinned task store $(fm_workhorse_beads_dir)" >&2
+  out=$(fm_workhorse_task show "$id" --json 2>"$err") || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    if fm_workhorse_store_lacks "$id"; then
+      rm -f "$err"
+      echo "error: bead $id was not found in the pinned task store $(fm_workhorse_beads_dir)" >&2
+      return 2
+    fi
+    {
+      echo "error: the pinned task store $(fm_workhorse_beads_dir) could not be read for bead $id (store failure, exit $rc); this is not a missing bead"
+      sed -n '1,5p' "$err"
+    } >&2
+    rm -f "$err"
     return 1
-  }
+  fi
+  rm -f "$err"
   out=$(printf '%s' "$out" | jq -c 'if type == "array" then .[0] else . end' 2>/dev/null) || out=
   { [ -n "$out" ] && [ "$out" != null ]; } || {
     echo "error: bead $id returned no readable record from the pinned task store" >&2
@@ -153,7 +181,7 @@ fm_workhorse_bead_json() {  # <bead-id>
   printf '%s' "$out" | jq -e --arg l "$FM_WORKHORSE_LABEL" --arg id "$id" \
     '.id == $id and ((.labels // []) | index($l)) != null' >/dev/null 2>&1 || {
     echo "error: bead $id does not carry the '$FM_WORKHORSE_LABEL' label" >&2
-    return 1
+    return 2
   }
   printf '%s\n' "$out"
 }

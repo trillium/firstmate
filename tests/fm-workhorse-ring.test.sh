@@ -4,7 +4,9 @@
 # Covers: the one-line routed send through fm-send with an explicit home and
 # mate, the exit when fm-send does not confirm delivery, and the refusals that
 # must ring nothing (no home chosen, bad bead id, absent bead, bead without the
-# workhorse label, absent pinned store, unusable mate id). The mate rung is
+# workhorse label, absent pinned store, unusable mate id). An absent or
+# unlabelled bead is a refused request (exit 2), while a store that cannot be
+# read is a store failure (exit 1). The mate rung is
 # FM_WORKHORSE_MATE, else the chosen home's config/workhorse-mate, else the
 # default; the filing home's own identity marker never names it.
 set -euo pipefail
@@ -108,11 +110,11 @@ test_refusals_ring_nothing() {
   expect_code 2 "$rc" "an extra argument" "$out"
 
   rc=0; out=$(ring "task-nope" 2>&1) || rc=$?
-  expect_code 1 "$rc" "an absent bead" "$out"
+  expect_code 2 "$rc" "an absent bead" "$out"
   assert_contains "$out" "was not found in the pinned task store" "the absent bead is named"
 
   rc=0; out=$(ring "$PLAIN_BEAD" 2>&1) || rc=$?
-  expect_code 1 "$rc" "a bead without the workhorse label" "$out"
+  expect_code 2 "$rc" "a bead without the workhorse label" "$out"
   assert_contains "$out" "does not carry the 'workhorse' label" "the missing label is named"
 
   rc=0; out=$(FM_WORKHORSE_BEADS_DIR="$TMP_ROOT/nowhere/.beads" ring "$WORK_BEAD" 2>&1) || rc=$?
@@ -121,6 +123,18 @@ test_refusals_ring_nothing() {
 
   assert_equals "" "$(cat "$WH_SEND_LOG")" "no refusal sent anything"
   pass "refused rings send nothing: no home, bad id, absent bead, unlabelled bead, absent store"
+}
+
+test_store_outage_is_a_store_failure_not_a_missing_bead() {
+  local out rc=0
+  : >"$WH_SEND_LOG"
+  out=$(FAKE_STORE_DOWN=1 ring "$WORK_BEAD" 2>&1) || rc=$?
+  expect_code 1 "$rc" "a store that cannot be read" "$out"
+  assert_contains "$out" "store failure" "the outage is named as a store failure"
+  assert_contains "$out" "connection refused" "the store's own error is shown"
+  assert_not_contains "$out" "was not found" "an outage is never reported as a missing bead"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "an unreadable store rings nothing"
+  pass "a store outage exits 1 with the store's error, while an absent bead exits 2"
 }
 
 test_reads_the_pinned_store_from_a_foreign_cwd() {
@@ -135,4 +149,5 @@ fm_test_run \
   test_home_config_names_the_mate \
   test_unconfirmed_delivery_exits_3_with_the_cause \
   test_refusals_ring_nothing \
+  test_store_outage_is_a_store_failure_not_a_missing_bead \
   test_reads_the_pinned_store_from_a_foreign_cwd

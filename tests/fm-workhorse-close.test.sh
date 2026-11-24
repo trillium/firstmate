@@ -6,7 +6,8 @@
 # reason recorded on success, and every refusal - missing, malformed, or
 # unrelated evidence, an unclaimed or already closed bead, an unlabelled or
 # evidence-less bead, a bad id, an absent store - each of which must write
-# nothing to the bead. A comment that lands before a failed close is reported.
+# nothing to the bead. A comment that lands before a failed close is reported,
+# and a store that cannot be read is a store failure rather than a missing bead.
 # The close acts as the mate that claimed the bead with no actor exported by
 # hand: the default mate, and a mate whose id comes from --as,
 # FM_WORKHORSE_MATE, or the home's config/workhorse-mate; a bead another mate
@@ -266,6 +267,19 @@ test_store_failures_are_reported() {
   pass "a failed close after the evidence comment is reported with the retry"
 }
 
+test_store_outage_is_a_store_failure_not_a_missing_bead() {
+  local bead out rc=0
+  bead=$(report_bead "Bead read while the store is down")
+  claim_directly "$bead"
+  out=$(FAKE_STORE_DOWN=1 close "$bead" --report "$TMP_ROOT/findings.md" 2>&1) || rc=$?
+  expect_code 1 "$rc" "closing while the store cannot be read" "$out"
+  assert_contains "$out" "store failure" "the outage is named as a store failure"
+  assert_contains "$out" "connection refused" "the store's own error is shown"
+  assert_not_contains "$out" "was not found" "an outage is never reported as a missing bead"
+  expect_untouched "an unreadable store" "$bead"
+  pass "a store outage exits 1 with the store's error, while an absent bead exits 2"
+}
+
 test_store_is_pinned() {
   assert_not_contains "$(cut -d'|' -f1,2 "$WH_LOG" | sort -u)" "$WH_DECOY" "no call used the caller's cwd or its .beads"
   assert_equals "0" "$(wh_store_count "$WH_DECOY/.beads")" "the decoy store stayed empty"
@@ -284,4 +298,5 @@ fm_test_run \
   test_report_evidence_and_extra_kinds \
   test_closed_bead_cannot_be_closed_again \
   test_store_failures_are_reported \
+  test_store_outage_is_a_store_failure_not_a_missing_bead \
   test_store_is_pinned

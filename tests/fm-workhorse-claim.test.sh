@@ -6,8 +6,9 @@
 # and its lost-race exit, the brief seeded from the bead through the real
 # fm-brief.sh, the claim released when the scaffold fails, oldest-first pick
 # when no id is named, and every refusal, each of which must leave the bead
-# unclaimed. The claiming mate's id comes from --as, FM_WORKHORSE_MATE, the
-# home's config/workhorse-mate, or the default, in that order, and the claim is
+# unclaimed (a store that cannot be read exits 1, an absent bead 2). The
+# claiming mate's id comes from --as, FM_WORKHORSE_MATE, the home's
+# config/workhorse-mate, or the default, in that order, and the claim is
 # written to the store as that mate. The real scripts run against a fake `task`
 # store pinned away from the cwd.
 set -euo pipefail
@@ -157,6 +158,22 @@ test_scaffold_failure_releases_the_claim() {
   pass "a failed scaffold gives the bead back"
 }
 
+test_store_outage_is_a_store_failure_not_a_missing_bead() {
+  local id out rc=0
+  id=$(file_bead "A brief read while the store is down")
+  out=$(FAKE_STORE_DOWN=1 claim claim "$id" 2>&1) || rc=$?
+  expect_code 1 "$rc" "claiming while the store cannot be read" "$out"
+  assert_contains "$out" "store failure" "the outage is named as a store failure"
+  assert_contains "$out" "connection refused" "the store's own error is shown"
+  assert_not_contains "$out" "was not found" "an outage is never reported as a missing bead"
+  assert_equals "open" "$(bead_field "$id" .status)" "the bead is unchanged"
+  assert_absent "$WH_HOME/data/wh-$id" "no brief is scaffolded"
+  rc=0; out=$(claim claim task-nope 2>&1) || rc=$?
+  expect_code 2 "$rc" "an absent bead on a store that is up" "$out"
+  assert_contains "$out" "was not found" "the absent bead is named"
+  pass "a store outage exits 1 with the store's error, while an absent bead exits 2"
+}
+
 # claim_from <home> <args...> - claim with FM_HOME naming <home>.
 claim_from() {
   local home=$1
@@ -229,6 +246,7 @@ fm_test_run \
   test_claimed_bead_is_not_claimable_again \
   test_lost_race_exits_5_and_other_failures_exit_1 \
   test_scaffold_failure_releases_the_claim \
+  test_store_outage_is_a_store_failure_not_a_missing_bead \
   test_mate_identity_resolves_in_order \
   test_unusable_mate_ids_are_refused \
   test_every_call_was_pinned_to_the_task_store

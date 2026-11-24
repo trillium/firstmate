@@ -13,6 +13,10 @@
 # not that actor, while `update` and `comments add` accept any actor. Each
 # write records who made it (claimed_by, comment_authors, closed_by), and the
 # world starts with no actor or mate identity inherited from the caller.
+# It also keeps the real store's two answers the scripts tell apart: `show` of
+# an absent bead exits 1 exactly as an unreachable store does, while
+# `list --id` answers `[]` from a store that is up. FAKE_STORE_DOWN=1 makes
+# every call fail as an unreachable store.
 #
 # wh_world <root> sets: WH_STORE (pinned .beads dir), WH_DECOY (decoy cwd that
 # holds its own .beads), WH_FAKEBIN, WH_BIN (isolated script copy), WH_LOG
@@ -45,6 +49,12 @@ actor=${BEADS_ACTOR:-${BD_ACTOR:-ambient-user}}
 printf '%s|%s|%s\n' "$PWD" "$BEADS_DIR" "$(printf '%s' "$*" | tr '\n' ' ')" >>"$FAKE_TASK_LOG"
 cmd=$1
 shift
+# FAKE_STORE_DOWN makes every store call fail the way an unreachable store
+# does: exit 1 with the store's own error, for reads and writes alike.
+if [ -n "${FAKE_STORE_DOWN:-}" ]; then
+  echo "Error: failed to open database: dial tcp 127.0.0.1:3307: connect: connection refused" >&2
+  exit 1
+fi
 save() { printf '%s\n' "$1" >"$store"; }
 case "$cmd" in
   create)
@@ -70,19 +80,21 @@ case "$cmd" in
     jq -e --arg id "$id" '[.[] | select(.id == $id)] | if length == 0 then empty else . end' "$store" || exit 1
     ;;
   list)
-    label='' status='' noassign=0
+    label='' status='' noassign=0 only=''
     while [ "$#" -gt 0 ]; do
       case "$1" in
         --label) label=$2; shift 2 ;;
         --status) status=$2; shift 2 ;;
+        --id) only=$2; shift 2 ;;
         --no-assignee) noassign=1; shift ;;
         -n) shift 2 ;;
         *) shift ;;
       esac
     done
-    jq --arg l "$label" --arg s "$status" --argjson na "$noassign" '
+    jq --arg l "$label" --arg s "$status" --arg only "$only" --argjson na "$noassign" '
       [.[] | select(($l == "" or (.labels | index($l)) != null)
         and ($s == "" or .status == $s)
+        and ($only == "" or .id == $only)
         and ($na == 0 or .assignee == ""))]' "$store"
     ;;
   update)
