@@ -1872,9 +1872,7 @@ patch_id_for_commit() {
   local commit=$1
   # Indentation can change semantics. Unsupported --verbatim yields no id,
   # so callers fall back to the content check or refuse, never ignore whitespace.
-  git -C "$WT" show --pretty=medium --no-ext-diff "$commit" 2>/dev/null \
-    | git patch-id --verbatim 2>/dev/null \
-    | awk 'NR == 1 { print $1 }'
+  fm_dod_commit_patch_id "$WT" "$commit"
 }
 
 patch_id_for_commit_u0() {

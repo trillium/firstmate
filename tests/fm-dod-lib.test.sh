@@ -598,6 +598,69 @@ test_external_dod_renders_the_adapter
 test_external_review_done_without_backup_is_accepted_on_the_url
 test_external_review_done_with_backup_needs_the_copy
 
+patch_equiv_repo() {  # <name>: repo with main plus a topic branch holding one change
+  local r="$TMP_ROOT/$1"
+  git init -q -b main "$r"
+  printf 'a\n  b\n' > "$r/f"
+  git -C "$r" add f && git -C "$r" commit -q -m base
+  git -C "$r" checkout -q -b topic
+  printf 'a\n  b\nc\n' > "$r/f"
+  git -C "$r" commit -q -am topic
+  git -C "$r" checkout -q main
+  printf '%s' "$r"
+}
+
+test_patch_equivalent_accepts_replay_and_refuses_the_rest() {
+  local r head
+  r=$(patch_equiv_repo pe-replay)
+  head=$(git -C "$r" rev-parse topic)
+  fm_dod_patch_equivalent "$r" main "$head" && fail "an unlanded commit was called equivalent"
+  git -C "$r" cherry-pick topic >/dev/null
+  fm_dod_patch_equivalent "$r" main "$head" || fail "a cherry-picked replay was not equivalent"
+  fm_dod_patch_equivalent "$r" main main || fail "a head already on the ref was not trivially equivalent"
+  pass "patch equivalence: replay accepted, unlanded refused, head on ref trivial"
+}
+
+test_patch_equivalent_is_whitespace_exact() {
+  local r head
+  r=$(patch_equiv_repo pe-ws)
+  head=$(git -C "$r" rev-parse topic)
+  printf 'a\n  b\n  c\n' > "$r/f"
+  git -C "$r" commit -q -am 'same tokens, other indentation'
+  fm_dod_patch_equivalent "$r" main "$head" && fail "an indentation-changed patch matched"
+  pass "patch equivalence: indentation changes never match"
+}
+
+test_patch_equivalent_refuses_merge_commits() {
+  local r head
+  r=$(patch_equiv_repo pe-merge)
+  git -C "$r" checkout -q topic
+  git -C "$r" checkout -q -b side main
+  printf 'x\n' > "$r/g" && git -C "$r" add g && git -C "$r" commit -q -m side
+  git -C "$r" checkout -q topic
+  git -C "$r" merge -q --no-ff side -m merge
+  head=$(git -C "$r" rev-parse HEAD)
+  fm_dod_patch_equivalent "$r" main "$head" && fail "a head with a merge commit matched"
+  pass "patch equivalence: merge commits refuse"
+}
+
+test_commit_patch_id_is_stable_across_replay() {
+  local r id1 id2
+  r=$(patch_equiv_repo pe-id)
+  id1=$(fm_dod_commit_patch_id "$r" topic)
+  [ -n "$id1" ] || fail "no patch id produced"
+  git -C "$r" cherry-pick topic >/dev/null
+  id2=$(fm_dod_commit_patch_id "$r" main)
+  [ "$id1" = "$id2" ] || fail "replayed commit changed its patch id"
+  [ -z "$(fm_dod_commit_patch_id "$r" no-such-commit)" ] || fail "a missing commit yielded an id"
+  pass "commit patch id: stable across replay, empty for a missing commit"
+}
+
+test_patch_equivalent_accepts_replay_and_refuses_the_rest
+test_patch_equivalent_is_whitespace_exact
+test_patch_equivalent_refuses_merge_commits
+test_commit_patch_id_is_stable_across_replay
+
 test_worker_role_names_skill_and_fallback_file
 
 echo "all fm-dod-lib tests passed"

@@ -993,6 +993,15 @@ $commits
 EOF
 }
 
+# Whitespace-exact patch id of one commit, empty when git yields none (an empty
+# diff, a missing commit, or a git without --verbatim). Callers treat empty as
+# "no proof" and never fall back to whitespace-insensitive matching.
+fm_dod_commit_patch_id() {  # <repo> <commit>
+  git -C "$1" show --pretty=medium --no-ext-diff "$2" 2>/dev/null \
+    | git patch-id --verbatim 2>/dev/null \
+    | awk 'NR == 1 { print $1 }'
+}
+
 # "<patch-id> <commit>" lines for the non-merge commits of <tip> not on <exclude>.
 fm_dod_verbatim_patch_ids() {  # <repo> <tip> <exclude>
   git -C "$1" log --no-merges --no-ext-diff --no-color -p --pretty=medium "$2" --not "$3" -- 2>/dev/null \

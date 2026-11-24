@@ -1,0 +1,11 @@
+flowchart LR
+  subgraph Before
+    T1[fm-teardown patch_id_for_commit<br/>inline show | patch-id --verbatim]
+    D1[fm_dod_patch_equivalent]
+  end
+  subgraph After
+    P[fm_dod_commit_patch_id<br/>single owner in fm-dod-lib.sh]
+    T2[fm-teardown patch_id_for_commit] --> P
+    D2[fm_dod_patch_equivalent] --> D1b[uses fm_dod_verbatim_patch_ids]
+    TST[tests/fm-dod-lib.test.sh<br/>replay, whitespace, merge, id stability]
+  end
