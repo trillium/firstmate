@@ -363,6 +363,39 @@ test_secondmate_marker_and_enqueue_delivery() {
   pass "fm-send inbox: a secondmate steer records marker+corr in the body and is delivered at enqueue"
 }
 
+# Every exit-0 path prints exactly one stable, greppable stdout line so an
+# agent never mistakes silence for an unconfirmed send; failures print none.
+test_success_prints_one_sent_line() {
+  local dir out corr
+  dir=$(setup_case sentline)
+  fm_write_secondmate_meta "$dir/home/state/domain.meta" "$dir/home" "sess:fm-domain"
+  send_stdout() { # <case-dir> <fm-send args...>
+    local d=$1
+    shift
+    env PATH="$d/fakebin:$PATH" FM_ROOT_OVERRIDE="$d/home" FM_HOME="$d/home" \
+      FM_SEND_LOG="$d/send.log" FM_SEND_SETTLE=0 "$SEND" "$@" 2>/dev/null
+  }
+  out=$(send_stdout "$dir" t1 "please rebase") || fail "inbox send failed"
+  [ "$out" = "sent: t1 recorded seq=001" ] || fail "inbox success line wrong: $out"
+  out=$(send_stdout "$dir" t1 "again") || fail "second inbox send failed"
+  [ "$out" = "sent: t1 recorded seq=002" ] || fail "second inbox success line wrong: $out"
+  out=$(send_stdout "$dir" fm-domain "please summarize") || fail "marked send failed"
+  case "$out" in
+  "sent: domain recorded seq=001 corr="????????????????) : ;;
+  *) fail "reply-bearing success line wrong: $out" ;;
+  esac
+  corr=${out##*corr=}
+  [ -f "$dir/home/state/pending-replies/$corr" ] || fail "the printed corr names no pending reply: $out"
+  out=$(send_stdout "$dir" t1 "/no-mistakes") || fail "typed send failed"
+  case "$out" in "sent: "*" submitted") : ;; *) fail "typed success line wrong: $out" ;; esac
+  out=$(send_stdout "$dir" t1 --key Enter) || fail "key send failed"
+  case "$out" in "sent: "*" key=Enter") : ;; *) fail "key success line wrong: $out" ;; esac
+  [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] || fail "success must print exactly one line: $out"
+  out=$(FM_FAKE_TMUX_SEND_FAIL=1 send_stdout "$dir" t1 "/no-mistakes") && fail "a failed typed send must exit nonzero"
+  [ -z "$out" ] || fail "a failed send must print nothing on stdout: $out"
+  pass "fm-send: every success path prints exactly one stable sent: line; failures print none"
+}
+
 test_post_enqueue_bookkeeping_failure_is_not_retryable() {
   local dir err rc rec body
   dir=$(setup_case bookkeeping-failure)
@@ -554,6 +587,7 @@ test_harness_invocations_stay_typed
 test_explicit_target_stays_typed
 test_key_path_never_touches_inbox
 test_secondmate_marker_and_enqueue_delivery
+test_success_prints_one_sent_line
 test_post_enqueue_bookkeeping_failure_is_not_retryable
 test_meta_lock_contention_fails_bounded
 test_delivery_lock_serializes_enqueue
