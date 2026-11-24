@@ -1337,6 +1337,43 @@ test_out_of_band_close_is_recordable() {
   pass "an out-of-band close is recordable with the captain's word and nothing else"
 }
 
+# A scout whose origin lives in one home may file its captain calls in another
+# home's backlog (a scout in a secondmate home triaging the main backlog).
+# --items-home attests them there, verify re-checks the same backlog, and a
+# plain run without the flag still refuses what the origin's home cannot see.
+test_complete_attests_items_held_in_another_home() {
+  local scout_home items_home id out
+  scout_home=$(make_home cross-scout)
+  items_home=$(make_home cross-items)
+  id=cross-triage-scout
+  mkdir -p "$scout_home/data/$id"
+  tasks_in "$scout_home" add "$id" "Triage the other backlog" --kind scout --repo sample --start >/dev/null
+  write_origin_meta "$scout_home" "$id"
+  printf 'done: report complete\n' > "$scout_home/state/$id.status"
+  printf '# Cross-home triage\n\nOne call remains for the captain.\n' > "$scout_home/data/$id/report.md"
+  run_captain "$items_home" hold cross-call --title "Cross-home call" \
+    --reason "captain must decide the cross-home call" --repo sample >/dev/null \
+    || fail "could not hold the call in the items home"
+
+  if run_captain "$scout_home" complete "$id" cross-call >/dev/null 2>"$scout_home/plain.err"; then
+    fail "completion found a task that only the other home's backlog carries"
+  fi
+  assert_no_grep "decisions_reviewed=1" "$scout_home/state/$id.meta" \
+    "refused cross-home completion recorded an attestation"
+  if run_captain "$scout_home" complete "$id" --items-home "$TMP_ROOT/no-such-home" cross-call >/dev/null 2>&1; then
+    fail "completion accepted an items home with no data directory"
+  fi
+
+  out=$(run_captain "$scout_home" complete "$id" --items-home "$items_home" cross-call 2>&1) \
+    || fail "cross-home completion failed: $out"
+  assert_contains "$out" "reviewed (cross-call)" "cross-home completion did not name the inventory"
+  assert_grep "decisions_reviewed=1" "$scout_home/state/$id.meta" "cross-home completion recorded no attestation"
+  assert_grep "decision_data=" "$scout_home/state/$id.meta" "cross-home completion did not record the items backlog"
+  run_captain "$scout_home" verify "$id" >/dev/null \
+    || fail "verify could not re-check the cross-home inventory"
+  pass "completion and verify attest captain calls held in another home"
+}
+
 # A post-teardown visual review completes against the surviving report and
 # durable tasks, with no volatile task metadata and no second decision database.
 test_visual_review_uses_shared_completion_owner() {
@@ -5156,6 +5193,7 @@ test_hold_stamp_precedes_hold_visibility
 test_interrupted_answer_preserves_hold_age
 test_deferral_leaves_captains_call_until_due
 test_out_of_band_close_is_recordable
+test_complete_attests_items_held_in_another_home
 test_visual_review_uses_shared_completion_owner
 test_none_inventory_and_resolved_prose_do_not_create_holds
 test_completion_keeps_an_armed_pr_identity_last

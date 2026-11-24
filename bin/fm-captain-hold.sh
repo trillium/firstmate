@@ -28,7 +28,7 @@
 #   fm-captain-hold.sh bind <source-id> [<legacy-origin> | --any-origin]
 #   fm-captain-hold.sh unbind <source-id>
 #   fm-captain-hold.sh binding <source-id>
-#   fm-captain-hold.sh complete <origin-id> (--none | <task-id>...)
+#   fm-captain-hold.sh complete <origin-id> [--items-home <home-dir>] (--none | <task-id>...)
 #   fm-captain-hold.sh verify <origin-id>
 #   fm-captain-hold.sh open <task-id> [--identity] [--distinguish-absent]
 #   fm-captain-hold.sh diverged
@@ -162,6 +162,12 @@
 # `captain-held [key=...]` status close naming the inventory. Later review
 # passes may add ids. A post-teardown visual review can complete against the
 # surviving report and tasks without recreating task state.
+# `--items-home <home-dir>` attests an inventory whose captain-held tasks live
+# in ANOTHER home's backlog than the origin's: the origin (its metadata, status
+# stream, and report) stays in the active home, while each listed task is
+# resolved and verified in `<home-dir>/data`. The data directory is recorded in
+# the origin metadata as `decision_data=`, so `verify` re-checks the same
+# backlog without the flag. Without it every entry resolves in the active home.
 # `verify` is read-only and is called by scout teardown, so teardown cannot
 # erase a source before this gate has succeeded: every recorded inventory
 # entry must still satisfy the same durability and origin checks as `complete`,
@@ -2002,12 +2008,32 @@ reconcile_note() {
   printf 'still-open: %s\n' "$id"
 }
 
+# verify_entry_durable against the backlog in <data-dir>, which is the active
+# home's own unless an attested inventory names another home's.
+verify_entry_in() {  # <data-dir> <origin-or-empty> <entry>
+  local DATA=$1
+  verify_entry_durable "$2" "$3"
+}
+
+# The data directory of another home whose backlog carries an attested
+# inventory; it must be an existing directory and is recorded absolute.
+items_home_data() {  # <home-dir>
+  local dir=$1/data
+  [ -d "$dir" ] || fail "--items-home $1 has no data directory"
+  (cd "$dir" && pwd -P)
+}
+
 command_complete() {
   local origin=${1:-} meta previous='' supplied='' keys='' entry key status_file open has_meta=0 transfer_rc transfers=() resolved
-  local resolved_how attested_by_prefix='' origin_state unrecorded_origin='' tmp
+  local resolved_how attested_by_prefix='' origin_state unrecorded_origin='' tmp items_data='' previous_data=''
   [ "$#" -ge 2 ] || { usage >&2; exit 2; }
   validate_slug origin-id "$origin"
   shift
+  if [ "${1:-}" = --items-home ]; then
+    [ "$#" -ge 3 ] || { usage >&2; exit 2; }
+    items_data=$(items_home_data "$2")
+    shift 2
+  fi
   meta="$STATE/$origin.meta"
   [ -f "$meta" ] && has_meta=1
   if [ "$has_meta" = 1 ]; then
@@ -2030,12 +2056,14 @@ command_complete() {
   fi
   if [ "$has_meta" = 1 ]; then
     previous=$(fm_meta_get_exact "$meta" decision_keys 2>/dev/null || true)
+    previous_data=$(fm_meta_get_exact "$meta" decision_data 2>/dev/null || true)
   fi
+  [ -n "$items_data" ] || items_data=$previous_data
   keys=$(sorted_key_union "$previous" "$supplied")
   if [ -n "$keys" ]; then
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue
-      resolved=$(verify_entry_durable "$origin" "$entry") || exit $?
+      resolved=$(verify_entry_in "${items_data:-$DATA}" "$origin" "$entry") || exit $?
       origin_state=${resolved##* }
       resolved=${resolved% *}
       resolved_how=${resolved##* }
@@ -2058,14 +2086,14 @@ EOF
   fi
 
   if [ "$has_meta" = 1 ]; then
-    if [ "$(fm_meta_get_exact "$meta" decisions_reviewed 2>/dev/null || true)" != 1 ] || [ "$previous" != "$keys" ]; then
+    if [ "$(fm_meta_get_exact "$meta" decisions_reviewed 2>/dev/null || true)" != 1 ] || [ "$previous" != "$keys" ] || [ "$previous_data" != "$items_data" ]; then
       tmp=$(mktemp "$STATE/.$origin.meta.XXXXXX") \
         || fail "cannot stage the completion record for $origin"
-      if ! awk -v keys="$keys" '
-          /^(decisions_reviewed|decision_keys)=/ { next }
-          /^pr=/ && !done { print "decisions_reviewed=1"; print "decision_keys=" keys; done = 1 }
+      if ! awk -v keys="$keys" -v data="$items_data" '
+          /^(decisions_reviewed|decision_keys|decision_data)=/ { next }
+          /^pr=/ && !done { print "decisions_reviewed=1"; print "decision_keys=" keys; if (data != "") print "decision_data=" data; done = 1 }
           { print }
-          END { if (!done) { print "decisions_reviewed=1"; print "decision_keys=" keys } }
+          END { if (!done) { print "decisions_reviewed=1"; print "decision_keys=" keys; if (data != "") print "decision_data=" data } }
         ' "$meta" > "$tmp" || ! mv -f -- "$tmp" "$meta"; then
         rm -f -- "$tmp"
         fail "cannot record completion for $origin"
@@ -2100,7 +2128,7 @@ EOF
 }
 
 command_verify() {
-  local origin=${1:-} meta reviewed keys entry key open resolved
+  local origin=${1:-} meta reviewed keys entry key open resolved items_data
   [ "$#" -eq 1 ] || { usage >&2; exit 2; }
   validate_slug origin-id "$origin"
   meta="$STATE/$origin.meta"
@@ -2109,10 +2137,11 @@ command_verify() {
   reviewed=$(fm_meta_get_exact "$meta" decisions_reviewed 2>/dev/null || true)
   [ "$reviewed" = 1 ] || fail "origin $origin has no completed captain-call inventory"
   keys=$(fm_meta_get_exact "$meta" decision_keys 2>/dev/null || true)
+  items_data=$(fm_meta_get_exact "$meta" decision_data 2>/dev/null || true)
   if [ -n "$keys" ]; then
     while IFS= read -r entry; do
       [ -n "$entry" ] || continue
-      verify_entry_durable "$origin" "$entry" >/dev/null
+      verify_entry_in "${items_data:-$DATA}" "$origin" "$entry" >/dev/null || exit $?
     done <<EOF
 $(printf '%s\n' "$keys" | tr ',' '\n')
 EOF
