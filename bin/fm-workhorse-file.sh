@@ -31,6 +31,13 @@
 # claimed work builds in.
 # --dry-run prints the body that would be filed and files nothing.
 #
+# Who will be rung is settled before anything is filed: the home that records
+# the mate (FM_WORKHORSE_HOME, else FM_HOME) and the mate's id are resolved
+# exactly as bin/fm-workhorse-ring.sh resolves them, and a missing home, an
+# invalid FM_WORKHORSE_MATE, or a config/workhorse-mate naming no id is refused
+# with nothing filed, instead of leaving a filed bead nobody was rung for.
+# --dry-run needs no home.
+#
 # On success the bead id is the only stdout line. The doorbell then rings
 # through bin/fm-workhorse-ring.sh; a filed bead whose doorbell is unconfirmed
 # exits 4 after printing its id, and the same ring is re-run by hand. Exit 2 is
@@ -180,6 +187,15 @@ if [ "$DRY_RUN" -eq 1 ]; then
   printf '%s' "$BODY"
   exit 0
 fi
+
+# Settle who the ring will reach before filing: the ring refuses a missing home
+# or an unusable mate id, and a bead filed first would sit there unrung.
+HOME_DIR=${FM_WORKHORSE_HOME:-${FM_HOME:-}}
+[ -n "$HOME_DIR" ] || refuse "set FM_WORKHORSE_HOME or FM_HOME to the firstmate home that records the workhorse mate, so the filed bead can be rung; nothing was filed"
+fm_workhorse_mate_id "$HOME_DIR" >/dev/null || {
+  echo "fm-workhorse-file: the workhorse mate to ring could not be resolved; nothing was filed" >&2
+  exit 2
+}
 
 fm_workhorse_store_check || exit 1
 LABELS="$FM_WORKHORSE_LABEL,${FM_BEADS_FLEET_LABEL:-fleet:firstmate}"

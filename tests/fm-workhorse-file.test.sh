@@ -6,7 +6,8 @@
 # moved off the caller's tree; the full-brief body, label, and filing-mate
 # record; the ring after filing and the exit when it is unconfirmed; and every
 # refusal path, each of which must file nothing, including a `task` wrapper
-# that ignores the pin and reaches another store.
+# that ignores the pin and reaches another store, and a home or mate id the
+# ring could not use, which is refused before filing rather than after.
 set -euo pipefail
 
 # shellcheck source=tests/lib.sh
@@ -75,6 +76,22 @@ test_refuses_missing_or_bad_evidence_mode_yolo_project_and_mate() {
   assert_contains "$out" "--answer-to is required" "a missing filing mate is named"
   assert_equals "0" "$(wh_store_count "$WH_STORE")" "no refusal filed anything"
   pass "missing or invalid evidence, mode, yolo, project, and filing mate are refused with nothing filed"
+}
+
+test_refuses_before_filing_when_the_mate_cannot_be_rung() {
+  local blank out
+  : >"$WH_SEND_LOG"
+  WH_FILE_HOME='' expect_refused "no home to ring from" "FM_WORKHORSE_HOME or FM_HOME"
+  FM_WORKHORSE_MATE="bad mate" expect_refused "an invalid FM_WORKHORSE_MATE" "is not a valid workhorse mate id"
+  blank=$(wh_mate_home blank-config-home)
+  : >"$blank/config/workhorse-mate"
+  WH_FILE_HOME="$blank" expect_refused "a config file naming no mate" "names no workhorse mate id"
+  FM_WORKHORSE_HOME="$blank" expect_refused "a chosen home whose config names no mate" "names no workhorse mate id"
+  assert_equals "0" "$(grep -c '|create ' "$WH_LOG" || true)" "no create call was ever made"
+  assert_equals "" "$(cat "$WH_SEND_LOG")" "nothing was rung"
+  out=$(WH_FILE_HOME='' wh_file_valid --dry-run) || fail "dry-run should need no home"
+  assert_contains "$out" "## Captain's intent" "dry-run still prints the body with no home"
+  pass "a missing home or an unusable mate id is refused before filing, with nothing filed or rung"
 }
 
 test_refuses_when_the_pinned_store_is_missing() {
@@ -174,6 +191,7 @@ test_reads_section_text_from_a_file() {
 fm_test_run \
   test_refuses_empty_vague_and_placeholder_sections \
   test_refuses_missing_or_bad_evidence_mode_yolo_project_and_mate \
+  test_refuses_before_filing_when_the_mate_cannot_be_rung \
   test_refuses_when_the_pinned_store_is_missing \
   test_refuses_a_task_cli_that_does_not_reach_the_pinned_store \
   test_files_a_full_brief_in_the_pinned_store \

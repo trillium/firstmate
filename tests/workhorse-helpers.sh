@@ -177,8 +177,10 @@ SH
 }
 
 # wh_file <args...> - run the isolated fm-workhorse-file.sh from the decoy cwd.
+# The filing home is WH_HOME unless WH_FILE_HOME names another; an empty
+# WH_FILE_HOME files with no home at all.
 wh_file() {
-  (cd "$WH_DECOY" && FM_HOME="$WH_HOME" "$WH_BIN/fm-workhorse-file.sh" "$@")
+  (cd "$WH_DECOY" && FM_HOME="${WH_FILE_HOME-$WH_HOME}" "$WH_BIN/fm-workhorse-file.sh" "$@")
 }
 
 # wh_file_valid [overrides...] - the full valid request; a later flag overrides
