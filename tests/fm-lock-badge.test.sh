@@ -33,8 +33,10 @@ test_held_and_refused_style_differently() {
   : > "$dir/herdr.log"
   run_badge "$dir" refused %7
   refused=$(cat "$dir/herdr.log")
-  case "$held" in *"--token lock_held="*"--clear-token lock_ro"*"firstmate (lock)"*" %7") ;; *) fail "held badge wrong: $held" ;; esac
-  case "$refused" in *"--token lock_ro="*"--clear-token lock_held"*"firstmate (read-only)"*" %7") ;; *) fail "refused badge wrong: $refused" ;; esac
+  case "$held" in "pane report-metadata %7 --source "*) ;; *) fail "held badge must name the pane id right after the subcommand: $held" ;; esac
+  case "$refused" in "pane report-metadata %7 --source "*) ;; *) fail "refused badge must name the pane id right after the subcommand: $refused" ;; esac
+  case "$held" in *"--token lock_held="*"--clear-token lock_ro"*"firstmate (lock)"*) ;; *) fail "held badge wrong: $held" ;; esac
+  case "$refused" in *"--token lock_ro="*"--clear-token lock_held"*"firstmate (read-only)"*) ;; *) fail "refused badge wrong: $refused" ;; esac
   [ "$held" != "$refused" ] || fail "held and refused badges are identical"
   pass "held and refused set different tokens and labels"
 }
@@ -44,6 +46,7 @@ test_clear_drops_both() {
   dir=$(make_world clear)
   run_badge "$dir" clear %7
   out=$(cat "$dir/herdr.log")
+  case "$out" in "pane report-metadata %7 --source "*) ;; *) fail "clear must name the pane id right after the subcommand: $out" ;; esac
   case "$out" in *"--clear-token lock_held"*"--clear-token lock_ro"*"--clear-display-agent"*) ;; *) fail "clear wrong: $out" ;; esac
   pass "clear drops both badges"
 }

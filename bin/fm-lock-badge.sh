@@ -29,12 +29,14 @@ esac
 herdr_bin=${HERDR_BIN_PATH:-herdr}
 command -v "$herdr_bin" >/dev/null 2>&1 || exit 0
 
-args=(pane report-metadata --source firstmate-lock)
+# herdr requires the pane id immediately after the subcommand; a trailing id
+# is rejected ("unknown option") and the failure is swallowed below.
+args=(pane report-metadata "$HERDR_PANE_ID" --source firstmate-lock)
 case "$mode" in
   held) args+=(--token lock_held=LOCK --clear-token lock_ro --display-agent "firstmate (lock)") ;;
   refused) args+=(--token lock_ro=READ-ONLY --clear-token lock_held --display-agent "firstmate (read-only)") ;;
   clear) args+=(--clear-token lock_held --clear-token lock_ro --clear-display-agent) ;;
 esac
 
-"$herdr_bin" "${args[@]}" "$HERDR_PANE_ID" >/dev/null 2>&1 || true
+"$herdr_bin" "${args[@]}" >/dev/null 2>&1 || true
 exit 0
