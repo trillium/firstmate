@@ -180,7 +180,7 @@
 # tracked.
 # Source bodies are data, never commands.
 # Each successful open-PR observation also runs the push-integrity check owned
-# by fm-contribution-integrity-lib.sh (header there): conflicting head, commit
+# by fm-contribution-integrity-lib.sh (header there): commit
 # growth, wrong-base rebase and workflow-file rules, a check wake plus one
 # robots item per PR and head.
 # integrity accept records one reviewed head as known-good with its workflow

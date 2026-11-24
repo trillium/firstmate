@@ -8,13 +8,17 @@
 #
 # Per PR (state: $STATE/contribution-integrity/<sha256 of url>.json) it records
 # the last known-good head and its commit count, and on every new head checks:
-#   conflicting    the forge reports the head unmergeable (needs a prior good head)
 #   commit-growth  the commit count grew by more than
 #                  FM_CONTRIBUTIONS_INTEGRITY_COMMIT_GROWTH (default 10) in one push
 #                  (needs a prior good head)
 #   wrong-base     a fork PR whose commits include commits already on the
 #                  fork's default branch, i.e. it was rebased onto fork main
-#   workflows      .github/workflows files appear in the diff
+#   workflows      .github/workflows files appear in the diff and the PR body
+#                  does not name every one of them (a declared change is intended)
+# An unmergeable head is a status the observation already carries, not a defect,
+# so it is never an incident. Each rule files once per PR: a later bad head that
+# only repeats an already-filed rule neither wakes nor files again, though it
+# still never becomes the known-good head.
 # A flagged head never becomes the known-good head. One incident per PR and
 # head wakes firstmate ("check: contributions integrity <url> rules=<r,..>
 # bad=<head> last-good=<head|none>") and files one robots item; the head is
@@ -64,7 +68,10 @@ contribution_integrity_check() { # canonical-pr-url
 
   integrity_read "$TMP/integrity-files.json" api "repos/$base_repo/pulls/$number/files?per_page=100" --paginate --slurp || return 0
   jq -e 'type == "array"' "$TMP/integrity-files.json" >/dev/null 2>&1 || return 0
-  workflows=$(jq 'any(.[][]; .filename | startswith(".github/workflows/"))' "$TMP/integrity-files.json") || return 0
+  workflows=$(jq --slurpfile core "$TMP/core.json" '
+    ($core[0].body // "") as $body
+    | [.[][] | .filename | select(startswith(".github/workflows/"))]
+    | any(.[]; . as $f | ($body | contains($f)) | not)' "$TMP/integrity-files.json") || return 0
   if [ -n "$head_repo" ] && [ "$head_repo" != "$base_repo" ] && [ -n "$default_branch" ] && [ "$head_ref" != "$default_branch" ]; then
     integrity_read "$TMP/integrity-compare.json" api "repos/$head_repo/compare/$default_branch...$head" || return 0
     ahead=$(jq '.ahead_by | if type == "number" then . else null end' "$TMP/integrity-compare.json" 2>/dev/null) || return 0
@@ -73,17 +80,18 @@ contribution_integrity_check() { # canonical-pr-url
   jq -n --argjson prior "$prior" --slurpfile core "$TMP/core.json" --argjson workflows "$workflows" \
     --argjson ahead "$ahead" --argjson bound "${FM_CONTRIBUTIONS_INTEGRITY_COMMIT_GROWTH:-10}" '
     $core[0] as $c | $prior.good as $good
-    | [ (if $good != null and $c.mergeable == false then "conflicting" else empty end),
-        (if $good != null and ($c.commits - $good.commits) > $bound then "commit-growth" else empty end),
+    | [ (if $good != null and ($c.commits - $good.commits) > $bound then "commit-growth" else empty end),
         (if $ahead != null and ($c.commits - $ahead) > 0 then "wrong-base" else empty end),
         (if $workflows and ($good == null or ($good.workflows | not)) then "workflows" else empty end) ]' > "$TMP/integrity-rules.json" || return 0
   rules=$(jq -r 'join(",")' "$TMP/integrity-rules.json")
 
+  local new_rules
+  new_rules=$(jq -r --argjson prior "$prior" 'map(select(. as $r | ($prior.filed_rules // []) | index($r) | not)) | join(",")' "$TMP/integrity-rules.json") || return 0
   incident=false
   # Filing the incident is the one step with side effects outside the forge
   # reads; without budget left it waits, unrecorded, for the next poll.
-  if [ -n "$rules" ] && [ $((DEADLINE - $(date +%s))) -lt 3 ]; then return 0; fi
-  if [ -n "$rules" ]; then
+  if [ -n "$new_rules" ] && [ $((DEADLINE - $(date +%s))) -lt 3 ]; then return 0; fi
+  if [ -n "$new_rules" ]; then
     if ! jq -e --arg head "$head" '(.incidents // []) | index($head) != null' <<< "$prior" >/dev/null; then
       incident=true
     fi
@@ -91,7 +99,7 @@ contribution_integrity_check() { # canonical-pr-url
   if [ "$incident" = true ]; then
     local good_head
     good_head=$(jq -r '.good.head // "none"' <<< "$prior")
-    reason="check: contributions integrity $url rules=$rules bad=$head last-good=$good_head"
+    reason="check: contributions integrity $url rules=$new_rules bad=$head last-good=$good_head"
     key_incident=$(printf '%s\n%s\n' "$url" "$head" | shasum -a 256 | awk '{print $1}')
     fm_lock_acquire_wait "$FM_WAKE_QUEUE_LOCK" || return 0
     if ! fm_wake_queued_keys_locked check | grep -Fx "contribution-integrity-$key_incident" >/dev/null; then
@@ -100,8 +108,8 @@ contribution_integrity_check() { # canonical-pr-url
     fi
     fm_lock_release "$FM_WAKE_QUEUE_LOCK" || status=1
     [ "$status" -eq 0 ] || return 0
-    title="Contribution push integrity: $url head ${head:0:12} ($rules)"
-    body="Rule(s) fired: $rules. Bad head: $head. Last known-good head: $good_head. PR: $url. Found by fm-contributions integrity check; fix or revert the push, then re-observe."
+    title="Contribution push integrity: $url head ${head:0:12} ($new_rules)"
+    body="Rule(s) fired: $new_rules. Bad head: $head. Last known-good head: $good_head. PR: $url. Found by fm-contributions integrity check; fix or revert the push, then re-observe."
     left=$((DEADLINE - $(date +%s)))
     [ "$left" -ge 1 ] || return 0
     fm_run_timed "$left" "$SCRIPT_DIR/fm-note.sh" robots "$title" --body "$body" >/dev/null 2>&1 || return 0
@@ -112,11 +120,12 @@ contribution_integrity_check() { # canonical-pr-url
   jq -e '.mergeable == null' "$TMP/core.json" >/dev/null && mergeable_known=false
   staged=$(umask 077; mktemp "$dir/.integrity.XXXXXX")
   jq -n --argjson prior "$prior" --slurpfile core "$TMP/core.json" --argjson workflows "$workflows" \
-    --arg rules "$rules" --arg url "$url" --argjson known "$mergeable_known" '
+    --arg rules "$rules" --arg newrules "$new_rules" --arg url "$url" --argjson known "$mergeable_known" '
     $core[0] as $c
     | $prior + {url:$url, last_head:$c.head.sha, last_commits:$c.commits, mergeable_known:$known}
     | if $rules == "" and $known then .good = {head:$c.head.sha, commits:$c.commits, workflows:$workflows} else . end
-    | if $rules != "" then .incidents = (((.incidents // []) + [$c.head.sha]) | unique) else . end' > "$staged" \
+    | if $newrules != "" then .incidents = (((.incidents // []) + [$c.head.sha]) | unique)
+        | .filed_rules = (((.filed_rules // []) + ($newrules | split(","))) | unique) else . end' > "$staged" \
     && mv -f -- "$staged" "$file"
 }
 

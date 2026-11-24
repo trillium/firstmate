@@ -8,6 +8,7 @@ NOW=2026-09-16T08:00:00Z
 H1=1111111111111111111111111111111111111111
 H2=2222222222222222222222222222222222222222
 H3=3333333333333333333333333333333333333333
+H4=4444444444444444444444444444444444444444
 URL=https://github.com/up/r/pull/8
 
 new_home() {
@@ -78,16 +79,14 @@ test_clean_push_is_silent() {
   pass 'a clean push raises no wake and no incident'
 }
 
-test_conflicting_head() {
+test_conflicting_head_is_status_only() {
   local home out
   home=$(new_home conflicting)
   baseline "$home"
   push "$home" "$H2" 4 false
   out=$(poll "$home") || fail 'poll failed'
-  printf '%s\n' "$out" | grep -Fq "check: contributions integrity $URL rules=conflicting bad=$H2 last-good=$H1" \
-    || fail "conflicting wake missing: $out"
-  [ "$(incident_count "$home")" = 1 ] || fail 'expected one robots item'
-  pass 'conflicting head wakes and files one robots item'
+  [ -z "$out" ] && [ "$(incident_count "$home")" = 0 ] || fail "conflicting head raised an incident: $out"
+  pass 'an unmergeable head is a status, not an incident'
 }
 
 test_commit_growth() {
@@ -130,15 +129,40 @@ test_dedupe_and_good_head_kept() {
   local home out
   home=$(new_home dedupe)
   baseline "$home"
-  push "$home" "$H2" 4 false
+  push "$home" "$H2" 103 true
   poll "$home" >/dev/null || fail 'poll failed'
   out=$(poll "$home") || fail 'repeat poll failed'
   [ -z "$out" ] && [ "$(incident_count "$home")" = 1 ] || fail "same bad head re-raised: $out"
-  push "$home" "$H3" 5 false
+  push "$home" "$H3" 104 true
   out=$(poll "$home") || fail 'poll failed'
-  printf '%s\n' "$out" | grep -Fq "bad=$H3 last-good=$H1" || fail "a flagged head became known-good: $out"
-  [ "$(incident_count "$home")" = 2 ] || fail 'new bad head should file its own item'
-  pass 'one incident per PR and head, and a flagged head never becomes known-good'
+  [ -z "$out" ] && [ "$(incident_count "$home")" = 1 ] || fail "a rule already filed for the PR re-filed on a new head: $out"
+  push "$home" "$H4" 104 true yes
+  printf '{"ahead_by":3}\n' > "$home/forge/compare.json"
+  out=$(poll "$home") || fail 'poll failed'
+  printf '%s\n' "$out" | grep -Fq "rules=wrong-base bad=$H4 last-good=$H1" || fail "a flagged head became known-good or a new rule was suppressed: $out"
+  [ "$(incident_count "$home")" = 2 ] || fail 'a new rule should file its own item'
+  pass 'each rule files once per PR, a new rule still files, and a flagged head never becomes known-good'
+}
+
+set_body() { jq --arg b "$2" '.body = $b' "$1/forge/core.json" > "$1/forge/core.tmp" && mv "$1/forge/core.tmp" "$1/forge/core.json"; }
+
+test_declared_workflow_change_is_silent() {
+  local home out
+  home=$(new_home declared)
+  baseline "$home"
+  push "$home" "$H2" 4 true
+  set_body "$home" 'IMPORTANT: changes .github/workflows/ci.yml on purpose'
+  printf '{"filename":".github/workflows/ci.yml"}\n{"filename":".github/workflows/other.yml"}\n' > "$home/forge/files.json"
+  out=$(poll "$home") || fail 'poll failed'
+  printf '%s\n' "$out" | grep -Fq "rules=workflows" || fail "undeclared second workflow file was not flagged: $out"
+  home=$(new_home declared2)
+  baseline "$home"
+  push "$home" "$H2" 4 true
+  set_body "$home" 'touches .github/workflows/ci.yml and .github/workflows/other.yml'
+  printf '{"filename":".github/workflows/ci.yml"}\n{"filename":".github/workflows/other.yml"}\n' > "$home/forge/files.json"
+  out=$(poll "$home") || fail 'poll failed'
+  [ -z "$out" ] && [ "$(incident_count "$home")" = 0 ] || fail "declared workflow change flagged: $out"
+  pass 'a workflow change the PR body names is not flagged; an unnamed one is'
 }
 
 accept() { # home head [url]
@@ -173,8 +197,8 @@ test_accept_refuses_other_head() {
   accept "$home" "$H3" 2> /dev/null && fail 'accept of a head other than the recorded one succeeded'
   accept "$home" "$H2" "https://github.com/up/r/pull/99" 2> /dev/null && fail 'accept of an unobserved PR succeeded'
   accept "$home" notasha 2> /dev/null && fail 'accept of a malformed head succeeded'
-  push "$home" "$H3" 5 true
-  poll "$home" | grep -Fq "rules=workflows bad=$H3" || fail 'refused accept still silenced the workflows rule'
+  jq -e --arg head "$H2" '.last_head == $head and (.good.workflows | not)' "$home/state/contribution-integrity/"*.json > /dev/null \
+    || fail 'a refused accept changed the recorded known-good head'
   pass 'accept refuses a head that is not the recorded last head'
 }
 
@@ -186,9 +210,6 @@ test_accept_keeps_other_rules() {
   printf '{"filename":".github/workflows/ci.yml"}\n' > "$home/forge/files.json"
   poll "$home" > /dev/null || fail 'poll failed'
   accept "$home" "$H2" > /dev/null || fail 'accept failed'
-  push "$home" "$H3" 5 false
-  out=$(poll "$home") || fail 'poll failed'
-  printf '%s\n' "$out" | grep -Fq "rules=conflicting bad=$H3 last-good=$H2" || fail "conflicting did not fire after accept: $out"
   push "$home" "$H1" 120 true
   out=$(poll "$home") || fail 'poll failed'
   printf '%s\n' "$out" | grep -Fq "rules=commit-growth" || fail "commit-growth did not fire after accept: $out"
@@ -223,7 +244,7 @@ test_slow_forge_and_filing_stay_inside_the_poll_budget() {
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   failures=0
-  for test_name in test_clean_push_is_silent test_conflicting_head test_commit_growth test_wrong_base test_workflow_files test_dedupe_and_good_head_kept test_accept_stops_workflow_refiring test_accept_refuses_other_head test_accept_keeps_other_rules test_slow_forge_and_filing_stay_inside_the_poll_budget; do
+  for test_name in test_clean_push_is_silent test_conflicting_head_is_status_only test_commit_growth test_wrong_base test_workflow_files test_dedupe_and_good_head_kept test_declared_workflow_change_is_silent test_accept_stops_workflow_refiring test_accept_refuses_other_head test_accept_keeps_other_rules test_slow_forge_and_filing_stay_inside_the_poll_budget; do
     ( "$test_name" ) || failures=$((failures + 1))
   done
   [ "$failures" -eq 0 ] || exit 1
