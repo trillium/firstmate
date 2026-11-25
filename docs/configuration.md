@@ -1391,9 +1391,11 @@ A local standalone-clone home cannot receive a primary-local commit through that
 
 The optional local, gitignored `config/workhorse-mate` names, on its first non-blank line, the id of the workhorse mate for this home.
 A home that files `workhorse` beads rings that mate, and the mate's own home claims and closes beads under that id, so a workhorse whose id is not `workhorse-mate` needs the file in both homes.
+`bin/fm-home-seed.sh` writes it in both homes when it seeds a home whose charter was scaffolded with `--workhorse` under a non-default id, and leaves a seeding home's existing file alone; a remote seed does not write it, so write it by hand in both homes there.
 With no file the id stays `workhorse-mate`, `FM_WORKHORSE_MATE` overrides the file for one command, and a file that names no valid id is refused rather than skipped.
+Naming a mate also addresses the beads this home files: a bead filed from a home with this file is claimable only by the mate it names, while a home with no file keeps filing beads any workhorse mate may claim.
 The file is not inherited by secondmate homes.
-[`bin/fm-workhorse-lib.sh`](../bin/fm-workhorse-lib.sh) owns the resolution order and how the scripts act as that mate in the task store.
+[`bin/fm-workhorse-lib.sh`](../bin/fm-workhorse-lib.sh) owns the resolution order, the addressing rule, and how the scripts act as that mate in the task store.
 
 ## Harness support
 
@@ -3642,6 +3644,9 @@ FM_HOST_TOOLS_TIMEOUT=15   # bin/fm-host-tools-lib.sh: seconds each host tool or
 FM_HOST_TOOLS_STORE_CMD=   # bin/fm-host-tools-lib.sh: command proving the bd/dolt store answers; default `task list --limit 1`, else `bd list --limit 1`
 FM_HOST_TOOLS_PEERS=   # bin/fm-host-tools-lib.sh: space-separated ssh peers to check besides data/secondmates.md hosts and config/host-peers
 FM_HOST_TOOLS_SSH_BIN=ssh   # bin/fm-host-tools-lib.sh: ssh executable for the peer checks
+FM_WORKHORSE_BEADS_DIR=   # fm-workhorse-*.sh: absolute path of the pinned task store's .beads directory, default $HOME/data/tasks/.beads; it must be the store the `task` on PATH reaches, and a mismatch is refused rather than followed (bin/fm-workhorse-lib.sh "STORE PINNING")
+FM_WORKHORSE_HOME=   # fm-workhorse-file.sh and fm-workhorse-ring.sh: the firstmate home that records the workhorse mate, whose config/workhorse-mate is read and through which the doorbell is sent; unset means FM_HOME, and neither being set is refused
+FM_WORKHORSE_MATE=   # fm-workhorse-*.sh: workhorse mate id for one command, over config/workhorse-mate and under an explicit --to or --as; naming it also addresses a bead filed by that command to that mate (see "Workhorse mate")
 FM_HOME_SUMMARY_INTERVAL=300   # seconds before a live watcher refreshes this home's state/home-summary.json even without a status signal; invalid or zero values use 300
 FM_HOME_SUMMARY_TIMEOUT=60     # seconds bounding the complete best-effort home-summary refresh, including lock acquisition, validation, atomic publication, and worker-side failure logging; invalid or zero values use 60
 FM_HOME_SUMMARY_ERROR_LOG_MAX_BYTES=65536   # approximate size cap for state/.home-summary-refresh.log before it is trimmed to the newest 200 lines; invalid or zero values use 65536

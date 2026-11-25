@@ -1136,6 +1136,7 @@ tests/fm-workhorse-claim.test.sh 2706
 tests/fm-workhorse-close.test.sh 3677
 tests/fm-workhorse-file.test.sh 4164
 tests/fm-workhorse-ring.test.sh 685
+tests/fm-workhorse-seed.test.sh 2700
 tests/test-lib-expect-code.test.sh 65
 EOF
 }
