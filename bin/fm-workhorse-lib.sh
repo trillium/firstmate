@@ -25,11 +25,12 @@
 # rings, the assignee a claim sets, and the store actor a claim and a close
 # act as. fm_workhorse_mate_id resolves it from the first source that names
 # one:
-#   1. an explicit id the caller passes (claim and close: --as <mate-id>)
+#   1. an explicit id the caller passes (file: --to <mate-id>; claim and
+#      close: --as <mate-id>)
 #   2. FM_WORKHORSE_MATE
 #   3. the first non-blank line of <home>/config/workhorse-mate
 #   4. workhorse-mate
-# <home> is the home the calling script already works in (ring:
+# <home> is the home the calling script already works in (file and ring:
 # FM_WORKHORSE_HOME, else FM_HOME; claim and close: FM_HOME). So a workhorse
 # whose id is not the default writes that id once to config/workhorse-mate in
 # its own home, and a home that files to it does the same; a home with no such
