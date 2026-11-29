@@ -6,6 +6,7 @@
 # Usage:
 #   fm-session-account-recover.sh <secondmate-id> <account>
 #   fm-session-account-recover.sh --host-pin <secondmate-id> <account|absent>
+#   fm-session-account-recover.sh --host-restore <secondmate-id> <value|absent>
 #   fm-session-account-recover.sh --host-verify <secondmate-id> <account>
 #
 # <account> uses the config/claude-account value grammar: `ordinary`, one
@@ -42,15 +43,20 @@
 # lives in its own home's config there and a primary-side per-secondmate pin
 # refuses for a remote route. That host's Firstmate code root must therefore
 # include this script. --host-pin prints `previous=<value|absent>`; `absent`
-# removes the pin. --host-verify prints `expected=<fp>` and `live=<fp>`.
+# removes the pin. --host-restore writes a recorded prior value back without
+# the sign-in check, since that prior account is usually the dead one.
+# --host-verify prints `expected=<fp>` and `live=<fp>`.
 #
 # Refusals (exit 1, nothing changed unless stated):
 #   - the id has no kind=secondmate record in this home;
 #   - the mate does not run on Claude;
 #   - the account is malformed, missing, or not signed in;
 #   - the existing pin is not a regular file (left untouched);
-#   - the relaunch fails: the prior pin is restored and the relaunch's own
-#     diagnostic is relayed;
+#   - the relaunch fails: the prior pin is restored (without re-checking its
+#     sign-in) and the relaunch's own diagnostic is relayed. A remote relaunch
+#     whose host already confirmed the new route keeps the new pin, is still
+#     verified by fingerprint, and then reports that the parent record could
+#     not be updated;
 #   - the fingerprints differ or are unknown after relaunch: the new pin stays
 #     in place and both fingerprints are printed.
 # It never removes a home, worktree, task record, or local change, and never
@@ -77,7 +83,7 @@ CLAUDE_BIN=${FM_SAR_CLAUDE:-claude}
 . "$SCRIPT_DIR/fm-worker-account-lib.sh"
 
 die() { printf 'error: %s\n' "$1" >&2; exit 1; }
-usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 meta_get() { # <file> <key>: last value wins, like fm_meta_get
   sed -n "s/^$2=//p" "$1" | tail -1
@@ -159,6 +165,13 @@ case "${1:-}" in
     pin_write "$CONFIG" "$2" "$3"
     exit 0
     ;;
+  --host-restore)
+    [ "$#" -eq 3 ] || usage
+    valid_id "$2"
+    host_home_check
+    pin_write "$CONFIG" "$2" "$3"
+    exit 0
+    ;;
   --host-verify)
     [ "$#" -eq 3 ] || usage
     valid_id "$2"
@@ -215,8 +228,16 @@ PIN_OUT=$(repin "$ACCOUNT") || exit 1
 PREVIOUS=$(printf '%s\n' "$PIN_OUT" | sed -n 's/^previous=//p' | tail -1)
 [ -n "$PREVIOUS" ] || die "repin of $ID reported no prior pin; refusing to continue without a restore point"
 
+restore_pin() { # <value|absent>: writes the recorded prior pin back unchecked
+  if [ -n "$REMOTE_HOST" ]; then
+    host_leg --host-restore "$ID" "$1"
+  else
+    pin_write "$CONFIG" "$ID" "$1"
+  fi
+}
+
 restore_and_die() {
-  if repin "$PREVIOUS" >/dev/null; then
+  if (restore_pin "$PREVIOUS") >/dev/null; then
     die "$1; restored the prior pin ($PREVIOUS)"
   fi
   die "$1; could not restore the prior pin ($PREVIOUS), so $ID's pin now names $ACCOUNT"
@@ -232,9 +253,15 @@ if [ "$rc" -ne 0 ] && printf '%s\n' "$OUT" | grep -q 'composer visibly holds pen
   rc=0
   OUT=$(relaunch 2>&1) || rc=$?
 fi
+PARENT_STALE=
 if [ "$rc" -ne 0 ]; then
   printf '%s\n' "$OUT" >&2
-  restore_and_die "relaunch of $ID failed (exit $rc)"
+  if [ -n "$REMOTE_HOST" ] \
+    && printf '%s\n' "$OUT" | grep -qx 'schema=fm-remote-secondmate-control.v1'; then
+    PARENT_STALE=1
+  else
+    restore_and_die "relaunch of $ID failed (exit $rc)"
+  fi
 fi
 
 if [ -n "$REMOTE_HOST" ]; then
@@ -250,4 +277,6 @@ case "$EXPECTED:$LIVE" in
 esac
 [ "$EXPECTED" = "$LIVE" ] \
   || die "relaunched $ID, but its live fingerprint $LIVE does not match $ACCOUNT's $EXPECTED; the new pin stays in place"
+[ -z "$PARENT_STALE" ] \
+  || die "the host relaunched $ID onto $ACCOUNT (fingerprint=$LIVE), but this parent's record of $ID could not be updated (relaunch exit $rc); the new pin stays in place"
 printf 'recovered %s onto %s fingerprint=%s\n' "$ID" "$ACCOUNT" "$LIVE"

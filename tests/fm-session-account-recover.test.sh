@@ -72,6 +72,8 @@ cat > "$STUBS/remote-relaunch" <<'SH'
 printf 'remote-relaunch %s\n' "$*" >> "$CASE/log"
 [ ! -e "$CASE/relaunch-fail" ] || { echo "error: host refused" >&2; exit 1; }
 "$STUBS/record-relaunch" "$CASE/remote/state/parent-route/$1.meta" "$CASE/remote/config/secondmate-accounts/$1/claude-account"
+printf 'relaunched %s\nschema=fm-remote-secondmate-control.v1\nharness=claude\n' "$1"
+[ ! -e "$CASE/republish-fail" ] || { echo "error: cannot stage the updated record" >&2; exit 1; }
 SH
 
 # fm-account-fingerprint.sh stand-in: a fingerprint derived from account=.
@@ -182,6 +184,44 @@ test_relaunch_failure_restores_pin() {
   pass "a failed relaunch restores the prior pin"
 }
 
+test_restore_skips_signin_of_dead_account() {
+  new_case dead-local
+  mkdir -p "$CASE/home/config/secondmate-accounts/mate"
+  printf '%s\n' "$CASE/accounts/old" > "$CASE/home/config/secondmate-accounts/mate/claude-account"
+  : > "$CASE/accounts/old/signed-out"
+  : > "$CASE/relaunch-fail"
+  run_tool mate "$CASE/accounts/good"
+  expect_code 1 "$RC" "failed local relaunch refuses" "$OUT"
+  assert_contains "$OUT" "restored the prior pin ($CASE/accounts/old)" "says the dead pin was restored"
+  assert_equals "$CASE/accounts/old" "$(pin_of home)" "dead prior pin restored locally"
+
+  new_case dead-remote claude remote
+  mkdir -p "$CASE/remote/config/secondmate-accounts/mate"
+  printf '%s\n' "$CASE/accounts/old" > "$CASE/remote/config/secondmate-accounts/mate/claude-account"
+  : > "$CASE/accounts/old/signed-out"
+  : > "$CASE/relaunch-fail"
+  run_tool mate "$CASE/accounts/good"
+  expect_code 1 "$RC" "failed remote relaunch refuses" "$OUT"
+  assert_contains "$OUT" "restored the prior pin ($CASE/accounts/old)" "says the dead pin was restored on the host"
+  assert_equals "$CASE/accounts/old" "$(pin_of remote)" "dead prior pin restored on the host"
+  pass "restoring a signed-out prior pin skips the sign-in check, locally and remotely"
+}
+
+test_remote_host_relaunched_but_parent_stale() {
+  new_case republish claude remote
+  mkdir -p "$CASE/remote/config/secondmate-accounts/mate"
+  printf '%s\n' "$CASE/accounts/old" > "$CASE/remote/config/secondmate-accounts/mate/claude-account"
+  : > "$CASE/republish-fail"
+  run_tool mate "$CASE/accounts/good"
+  expect_code 1 "$RC" "a stale parent record is reported as a failure" "$OUT"
+  assert_contains "$OUT" "parent's record of mate could not be updated" "names the stale parent record"
+  assert_contains "$OUT" "fingerprint=fp-good" "the host relaunch was still verified"
+  assert_not_contains "$OUT" "restored the prior pin" "no restore after the host relaunched"
+  assert_equals "$CASE/accounts/good" "$(pin_of remote)" "new pin stays on the host"
+  assert_grep "on mate fm-session-account-recover.sh --host-verify" "$CASE/log" "fingerprints verified on the host"
+  pass "a remote relaunch the host confirmed keeps the new pin when the parent record cannot be updated"
+}
+
 test_fingerprint_mismatch() {
   new_case mismatch
   : > "$CASE/relaunch-wrong"
@@ -212,5 +252,7 @@ fm_test_run \
   test_non_claude_refuses \
   test_stuck_composer_cleared \
   test_relaunch_failure_restores_pin \
+  test_restore_skips_signin_of_dead_account \
+  test_remote_host_relaunched_but_parent_stale \
   test_fingerprint_mismatch \
   test_remote_recovery
