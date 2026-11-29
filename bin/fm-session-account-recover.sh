@@ -253,19 +253,19 @@ if [ "$rc" -ne 0 ] && printf '%s\n' "$OUT" | grep -q 'composer visibly holds pen
   rc=0
   OUT=$(relaunch 2>&1) || rc=$?
 fi
-PARENT_STALE=
+STALE_NOTE=
 if [ "$rc" -ne 0 ]; then
   printf '%s\n' "$OUT" >&2
   if [ -n "$REMOTE_HOST" ] \
     && printf '%s\n' "$OUT" | grep -qx 'schema=fm-remote-secondmate-control.v1'; then
-    PARENT_STALE=1
+    STALE_NOTE="; this parent's record of $ID could not be updated (relaunch exit $rc)"
   else
     restore_and_die "relaunch of $ID failed (exit $rc)"
   fi
 fi
 
 if [ -n "$REMOTE_HOST" ]; then
-  VERIFY=$(host_leg --host-verify "$ID" "$ACCOUNT") || die "relaunched $ID, but its host could not report fingerprints"
+  VERIFY=$(host_leg --host-verify "$ID" "$ACCOUNT") || die "relaunched $ID, but its host could not report fingerprints$STALE_NOTE"
 else
   VERIFY=$(verify "$STATE" "$CONFIG" "$ID" "$ACCOUNT")
 fi
@@ -273,10 +273,10 @@ EXPECTED=$(printf '%s\n' "$VERIFY" | sed -n 's/^expected=//p' | tail -1)
 LIVE=$(printf '%s\n' "$VERIFY" | sed -n 's/^live=//p' | tail -1)
 case "$EXPECTED:$LIVE" in
   :*|*:|unknown:*|*:unknown)
-    die "relaunched $ID onto pin $ACCOUNT, but its fingerprint cannot be proven (expected=${EXPECTED:-unknown} live=${LIVE:-unknown}); the new pin stays in place" ;;
+    die "relaunched $ID onto pin $ACCOUNT, but its fingerprint cannot be proven (expected=${EXPECTED:-unknown} live=${LIVE:-unknown}); the new pin stays in place$STALE_NOTE" ;;
 esac
 [ "$EXPECTED" = "$LIVE" ] \
-  || die "relaunched $ID, but its live fingerprint $LIVE does not match $ACCOUNT's $EXPECTED; the new pin stays in place"
-[ -z "$PARENT_STALE" ] \
-  || die "the host relaunched $ID onto $ACCOUNT (fingerprint=$LIVE), but this parent's record of $ID could not be updated (relaunch exit $rc); the new pin stays in place"
+  || die "relaunched $ID, but its live fingerprint $LIVE does not match $ACCOUNT's $EXPECTED; the new pin stays in place$STALE_NOTE"
+[ -z "$STALE_NOTE" ] \
+  || die "the host relaunched $ID onto $ACCOUNT (fingerprint=$LIVE); the new pin stays in place$STALE_NOTE"
 printf 'recovered %s onto %s fingerprint=%s\n' "$ID" "$ACCOUNT" "$LIVE"

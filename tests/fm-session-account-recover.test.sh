@@ -219,6 +219,14 @@ test_remote_host_relaunched_but_parent_stale() {
   assert_not_contains "$OUT" "restored the prior pin" "no restore after the host relaunched"
   assert_equals "$CASE/accounts/good" "$(pin_of remote)" "new pin stays on the host"
   assert_grep "on mate fm-session-account-recover.sh --host-verify" "$CASE/log" "fingerprints verified on the host"
+
+  new_case republish-mismatch claude remote
+  : > "$CASE/republish-fail"
+  : > "$CASE/relaunch-wrong"
+  run_tool mate "$CASE/accounts/good"
+  expect_code 1 "$RC" "a mismatch after a stale parent record refuses" "$OUT"
+  assert_contains "$(printf '%s\n' "$OUT" | tail -1)" "does not match" "final line names the mismatch"
+  assert_contains "$(printf '%s\n' "$OUT" | tail -1)" "parent's record of mate could not be updated" "final line also names the stale parent record"
   pass "a remote relaunch the host confirmed keeps the new pin when the parent record cannot be updated"
 }
 
