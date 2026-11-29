@@ -1,0 +1,12 @@
+1..10
+ok - local mate is repinned, relaunched, and verified by fingerprint
+ok - unknown or non-secondmate targets refuse before anything changes
+ok - an unusable account refuses before the pin or the session changes
+ok - a non-Claude mate refuses
+ok - a stuck composer is cleared and the relaunch retried once
+ok - a failed relaunch restores the prior pin
+ok - restoring a signed-out prior pin skips the sign-in check, locally and remotely
+ok - a remote relaunch the host confirmed keeps the new pin when the parent record cannot be updated
+ok - a fingerprint mismatch after relaunch is reported as a failure
+ok - a remote mate is repinned on its host, relaunched remotely, and verified there
+FM_TEST_COMPLETE

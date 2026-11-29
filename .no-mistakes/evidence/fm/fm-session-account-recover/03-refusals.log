@@ -1,0 +1,17 @@
+$ fm-session-account-recover.sh smrec /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root
+error: account pins Claude workers to /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root, which is not signed in (claude auth status); sign in with CLAUDE_CONFIG_DIR=/private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root claude, then /login, or change the pin
+error: account /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root is not signed in
+rc=1
+pin=token:/Users/mini0/.config/claude-tokens/redacted-account@example.invalid
+$ fm-session-account-recover.sh smrec relative/path
+error: account must be 'ordinary', one absolute path, or token:<absolute path>: relative/path
+rc=1
+pin=token:/Users/mini0/.config/claude-tokens/redacted-account@example.invalid
+$ fm-session-account-recover.sh nosuchmate ordinary
+error: unknown target: no record for nosuchmate in /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/state
+rc=1
+pin=token:/Users/mini0/.config/claude-tokens/redacted-account@example.invalid
+$ fm-session-account-recover.sh codexmate ordinary
+error: codexmate runs on codex, not Claude; this recovery moves Claude accounts only
+rc=1
+pin=token:/Users/mini0/.config/claude-tokens/redacted-account@example.invalid

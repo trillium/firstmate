@@ -1,0 +1,11 @@
+pin before: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root
+$ fm-session-account-recover.sh smrec ordinary
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf
+WARNING: watcher still down (same stale episode; last beat: never, grace 300s) - full banner already printed this episode.
+error: secondmate smrec's recorded endpoint is gone; its recovery is owned by the secondmate respawn path, not by relaunch (run bin/fm-spawn.sh smrec --secondmate, or let the session-start liveness sweep do it)
+error: the replacement agent for smrec could not be launched on claude
+error: smrec's agent was stopped but the replacement did not launch; no agent is running, and its work plus the recorded progress note are preserved at /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf-smhome
+error: relaunch of smrec failed (exit 1); restored the prior pin (/private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root)
+rc=1
+pin after: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.ORfqJf/signed-out-root
