@@ -137,7 +137,7 @@ fm_task_inbox_record_busy() {  # <state-dir> <task-id> <record-path>
   local dir base previous count
   dir=$(fm_task_inbox_dir "$1" "$2")
   base=${3##*/}
-  { IFS=$(printf '\t') read -r previous count < "$dir/.busy-state"; } 2>/dev/null || true
+  { IFS=$'\t' read -r previous count < "$dir/.busy-state"; } 2>/dev/null || true
   [ "${previous:-}" = "$base" ] || count=0
   case "${count:-}" in ''|*[!0-9]*) count=0 ;; esac
   [ -f "$3" ] || { printf '0'; return 0; }
@@ -328,7 +328,7 @@ fm_task_inbox_body() {  # <record-path>
     { bytes += length($0) + 1 }
     $0 == "--" { printf "%d\t%d\n", bytes, synthetic; exit }
   ' "$1") || return 1
-  IFS=$(printf '\t') read -r body_offset synthetic <<EOF
+  IFS=$'\t' read -r body_offset synthetic <<EOF
 $meta
 EOF
   case "$body_offset" in ''|*[!0-9]*) return 1 ;; esac
@@ -572,7 +572,7 @@ fm_task_inbox_due_action() {  # <state-dir> <task-id>
   count=0
   last=0
   ladder=$(cat "$dir/.ring-state" 2>/dev/null || true)
-  IFS=$(printf '\t') read -r rec_base count last <<EOF
+  IFS=$'\t' read -r rec_base count last <<EOF
 $ladder
 EOF
   if [ -n "$rec_base" ] && [ "$rec_base" != "$base" ]; then
@@ -611,7 +611,7 @@ fm_task_inbox_record_ring() {  # <state-dir> <task-id> <record-path>
   base=${3##*/}
   count=0
   ladder=$(cat "$dir/.ring-state" 2>/dev/null || true)
-  IFS=$(printf '\t') read -r rec_base count last <<EOF
+  IFS=$'\t' read -r rec_base count last <<EOF
 $ladder
 EOF
   [ "$rec_base" = "$base" ] || count=0
