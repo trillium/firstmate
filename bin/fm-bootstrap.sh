@@ -1769,7 +1769,12 @@ if [ "${FM_BOOTSTRAP_DETECT_ONLY:-0}" != 1 ]; then
   fi
   if network_phase && network_sweep_authorized 'backlog row reconciliation'; then
     __fm_timing_stamp=$(fm_timing_now_ms)
-    backlog_row_heal
+    if backlog_row_heal; then
+      :
+    else
+      # An unsafe worker record is a refusal, exactly as the local pass treats it.
+      [ "$?" -eq 2 ] && exit 1
+    fi
     fm_timing_record phase backlog-row-heal "$__fm_timing_stamp"
   fi
   # x_mode_setup writes local Relay artifacts only and never leaves the machine.
