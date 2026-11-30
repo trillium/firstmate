@@ -655,6 +655,12 @@ run_bootstrap() {  # <case-dir>
     FM_BOOTSTRAP_NETWORK=skip \
     PATH="$case_dir/fakebin:$PATH" \
     "$BOOTSTRAP" 2>&1
+  # The per-record backlog row heal runs in the deferred network pass, so a
+  # complete session start is the local pass followed by that pass.
+  FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$(home_of "$case_dir")" \
+    FM_BOOTSTRAP_NETWORK=only \
+    PATH="$case_dir/fakebin:$PATH" \
+    "$BOOTSTRAP" 2>&1
 }
 
 # --- dispatch ---------------------------------------------------------------
