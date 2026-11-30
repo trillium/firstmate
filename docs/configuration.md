@@ -1814,6 +1814,7 @@ Removing that file restores the primary home's account selection on the next lau
 Every spawn, control-plane relaunch, and automatic recovery reads the durable setting again, never a previous task record or ambient account choice.
 After changing a live mate's pin, use `bin/fm-control.sh <id> relaunch` to apply it.
 The relaunch checks the selected pin before stopping the current agent.
+To move a Claude secondmate whose account died onto a working one, `bin/fm-session-account-recover.sh <id> <account>` does the repin, relaunch, and fingerprint check in one step for a local or remote mate; its header owns the exact steps and refusals.
 
 Per-secondmate pins stay in the primary home and are not inherited or copied into the secondmate's home.
 A matching primary-side per-secondmate pin for a remote route refuses before remote launch, because its account must be configured on that host instead.
