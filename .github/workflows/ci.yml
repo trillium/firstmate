@@ -152,7 +152,7 @@ jobs:
       - name: Prove complete regression partition
         run: bin/fm-test-run.sh --check-coverage
 
-  # Two duration-balanced portable parallel shards of the Phase 2 proven-isolated
+  # Four duration-balanced portable parallel shards of the Phase 2 proven-isolated
   # set only. Composition owner: bin/fm-test-run.sh (docs/fm-test-portable-shards.md).
   tests-portable-parallel-1:
     name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && 'Not run for label - ' || '' }}Behavior portable parallel 1
@@ -334,6 +334,178 @@ jobs:
           path: ${{ runner.temp }}/fm-test/fm-test-timing-portable-parallel-2.json
           if-no-files-found: warn
 
+  tests-portable-parallel-3:
+    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && 'Not run for label - ' || '' }}Behavior portable parallel 3
+    runs-on: ubuntu-24.04
+    if: ${{ !(github.event_name == 'push' && vars.FM_CI_SKIP_PUSH == '1') && !(github.event.action == 'labeled' && github.event.label.name != 'full-ci') && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'COLLABORATOR' || contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    # Normal tier (see the timeout policy above).
+    timeout-minutes: 30
+    env:
+      FM_AFFECTED_ARGS: --lane portable-parallel-3
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Decide whether this lane has affected tests
+        id: affected
+        run: |
+          set -eu
+          if [ "${FM_CI_AFFECTED:-}" != true ]; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/fm-test"
+          # FM_AFFECTED_ARGS is --lane or --family plus its name, authored here.
+          read -r -a selector <<< "${FM_AFFECTED_ARGS}"
+          if ! bin/fm-test-run.sh --list --affected --base "$FM_CI_BASE_SHA" \
+            "${selector[@]}" \
+            >"$RUNNER_TEMP/fm-test/affected-list.txt" \
+            2>"$RUNNER_TEMP/fm-test/affected-mode.txt"; then
+            cat "$RUNNER_TEMP/fm-test/affected-mode.txt"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/fm-test/affected-mode.txt"
+          if grep -q 'FM_TEST_AFFECTED mode=full' "$RUNNER_TEMP/fm-test/affected-mode.txt"; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          elif [ -s "$RUNNER_TEMP/fm-test/affected-list.txt" ]; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=empty" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore pinned tool downloads
+        if: steps.affected.outputs.run == 'yes'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fm-install-cache
+          key: fm-install-shellcheck-actionlint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bin/fm-install-shellcheck.sh', 'bin/fm-install-fetch-lib.sh', 'bin/fm-lint.sh', 'bin/fm-install-actionlint.sh', 'bin/fm-install-fetch-lib.sh', 'bin/fm-lint-workflows.sh') }}
+      - name: Install pinned ShellCheck
+        if: steps.affected.outputs.run == 'yes'
+        env:
+          FM_INSTALL_CACHE_DIR: ${{ runner.temp }}/fm-install-cache
+        run: |
+          set -eu
+          bin/fm-install-shellcheck.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install pinned actionlint
+        if: steps.affected.outputs.run == 'yes'
+        env:
+          FM_INSTALL_CACHE_DIR: ${{ runner.temp }}/fm-install-cache
+        run: |
+          set -eu
+          bin/fm-install-actionlint.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install tasks-axi
+        if: steps.affected.outputs.run == 'yes'
+        run: |
+          set -eu
+          npm install -g tasks-axi
+          tasks-axi --version
+      - name: Run portable parallel shard 3
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/fm-test"
+          read -r -a selector <<< "${FM_AFFECTED_ARGS}"
+          extra=()
+          if [ "${FM_CI_AFFECTED:-}" = true ]; then
+            extra=(--affected --base "$FM_CI_BASE_SHA")
+          fi
+          bin/fm-test-run.sh "${selector[@]}" \
+            ${extra[@]+"${extra[@]}"} \
+            --json "$RUNNER_TEMP/fm-test/fm-test-timing-portable-parallel-3.json"
+      - name: Upload shard 3 timing artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm-test-timing-portable-parallel-3
+          path: ${{ runner.temp }}/fm-test/fm-test-timing-portable-parallel-3.json
+          if-no-files-found: warn
+
+  tests-portable-parallel-4:
+    name: ${{ (github.event.action == 'labeled' && github.event.label.name != 'full-ci') && 'Not run for label - ' || '' }}Behavior portable parallel 4
+    runs-on: ubuntu-24.04
+    if: ${{ !(github.event_name == 'push' && vars.FM_CI_SKIP_PUSH == '1') && !(github.event.action == 'labeled' && github.event.label.name != 'full-ci') && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'OWNER' || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'COLLABORATOR' || contains(github.event.pull_request.labels.*.name, 'full-ci')) }}
+    # Normal tier (see the timeout policy above).
+    timeout-minutes: 30
+    env:
+      FM_AFFECTED_ARGS: --lane portable-parallel-4
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Decide whether this lane has affected tests
+        id: affected
+        run: |
+          set -eu
+          if [ "${FM_CI_AFFECTED:-}" != true ]; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/fm-test"
+          # FM_AFFECTED_ARGS is --lane or --family plus its name, authored here.
+          read -r -a selector <<< "${FM_AFFECTED_ARGS}"
+          if ! bin/fm-test-run.sh --list --affected --base "$FM_CI_BASE_SHA" \
+            "${selector[@]}" \
+            >"$RUNNER_TEMP/fm-test/affected-list.txt" \
+            2>"$RUNNER_TEMP/fm-test/affected-mode.txt"; then
+            cat "$RUNNER_TEMP/fm-test/affected-mode.txt"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/fm-test/affected-mode.txt"
+          if grep -q 'FM_TEST_AFFECTED mode=full' "$RUNNER_TEMP/fm-test/affected-mode.txt"; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          elif [ -s "$RUNNER_TEMP/fm-test/affected-list.txt" ]; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=empty" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Restore pinned tool downloads
+        if: steps.affected.outputs.run == 'yes'
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fm-install-cache
+          key: fm-install-shellcheck-actionlint-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bin/fm-install-shellcheck.sh', 'bin/fm-install-fetch-lib.sh', 'bin/fm-lint.sh', 'bin/fm-install-actionlint.sh', 'bin/fm-install-fetch-lib.sh', 'bin/fm-lint-workflows.sh') }}
+      - name: Install pinned ShellCheck
+        if: steps.affected.outputs.run == 'yes'
+        env:
+          FM_INSTALL_CACHE_DIR: ${{ runner.temp }}/fm-install-cache
+        run: |
+          set -eu
+          bin/fm-install-shellcheck.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install pinned actionlint
+        if: steps.affected.outputs.run == 'yes'
+        env:
+          FM_INSTALL_CACHE_DIR: ${{ runner.temp }}/fm-install-cache
+        run: |
+          set -eu
+          bin/fm-install-actionlint.sh "$RUNNER_TEMP/bin"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install tasks-axi
+        if: steps.affected.outputs.run == 'yes'
+        run: |
+          set -eu
+          npm install -g tasks-axi
+          tasks-axi --version
+      - name: Run portable parallel shard 4
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/fm-test"
+          read -r -a selector <<< "${FM_AFFECTED_ARGS}"
+          extra=()
+          if [ "${FM_CI_AFFECTED:-}" = true ]; then
+            extra=(--affected --base "$FM_CI_BASE_SHA")
+          fi
+          bin/fm-test-run.sh "${selector[@]}" \
+            ${extra[@]+"${extra[@]}"} \
+            --json "$RUNNER_TEMP/fm-test/fm-test-timing-portable-parallel-4.json"
+      - name: Upload shard 4 timing artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fm-test-timing-portable-parallel-4
+          path: ${{ runner.temp }}/fm-test/fm-test-timing-portable-parallel-4.json
+          if-no-files-found: warn
+
   # Required portable serial remainder: watcher, lock, AFK, tmux, daemon,
   # ambiguous, and other stateful tests. Real Herdr stays in tests-herdr.
   # Split across separate runners so no two of these stateful scripts ever share
@@ -355,7 +527,7 @@ jobs:
       # Every shard reports so one failure never hides another shard's result.
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -785,6 +957,8 @@ jobs:
     needs:
       - tests-portable-parallel-1
       - tests-portable-parallel-2
+      - tests-portable-parallel-3
+      - tests-portable-parallel-4
       - tests-portable-serial
       - tests-herdr
       - tests-hc
@@ -962,6 +1136,8 @@ jobs:
       - test-coverage
       - tests-portable-parallel-1
       - tests-portable-parallel-2
+      - tests-portable-parallel-3
+      - tests-portable-parallel-4
       - tests-portable-serial
       - tests-herdr
       - tests-hc

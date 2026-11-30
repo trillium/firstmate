@@ -335,7 +335,7 @@ puts YAML.load_file(ARGV[0]).fetch("jobs").fetch(ARGV[1]).fetch("timeout-minutes
 # must join a tier, and a job-level value outside these tiers is exactly the
 # one-off number the policy removed.
 FAST_TIER_JOBS='test-coverage invariants tests-timing-aggregate full-suite'
-NORMAL_TIER_JOBS='lint tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-serial macos-stock-bash'
+NORMAL_TIER_JOBS='lint tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-parallel-3 tests-portable-parallel-4 tests-portable-serial macos-stock-bash'
 HEAVY_TIER_JOBS='tests-herdr tests-hc'
 
 # Print the one timeout every listed job shares; fail on any disagreement.
@@ -664,7 +664,7 @@ TABLE
   ruby -ryaml -e '
 jobs = YAML.load_file(ARGV[0]).fetch("jobs")
 behavior = %w[
-  tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-serial
+  tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-parallel-3 tests-portable-parallel-4 tests-portable-serial
   tests-herdr tests-hc macos-stock-bash
 ]
 full = %w[lint test-coverage invariants full-suite tests-timing-aggregate]
@@ -674,7 +674,7 @@ behavior.each do |id|
   raise "#{id} must ask the runner for affected tests" unless joined.include?("FM_CI_AFFECTED") && joined.include?("--affected")
   raise "#{id} job condition must stay independent of affected selection" if jobs.fetch(id)["if"].to_s.include?("FM_CI_AFFECTED")
 end
-%w[tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-serial tests-herdr tests-hc].each do |id|
+%w[tests-portable-parallel-1 tests-portable-parallel-2 tests-portable-parallel-3 tests-portable-parallel-4 tests-portable-serial tests-herdr tests-hc].each do |id|
   decide = jobs.fetch(id).fetch("steps").find { |step| step["id"] == "affected" }
   raise "#{id} needs a decide step" unless decide
   raise "#{id} decide step must keep the lane when selection is off" unless decide.fetch("run").include?("FM_CI_AFFECTED")

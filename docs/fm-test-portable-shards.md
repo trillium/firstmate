@@ -56,12 +56,12 @@ The serial hint table was refreshed again on 2026-11-07 from the per-script `FM_
 Each hint is the slowest completed sample across them, replacing the provisional local and 2026-09-30 values.
 The old table had drifted far below CI reality (for example `tests/fm-teardown.test.sh` 202132 ms hinted against 433-553 s measured, `tests/fm-watch-arm.test.sh` 113076 ms against 288-317 s, `tests/fm-pr-check-security.test.sh` 300675 ms against 374-466 s) and 48 members had no hint at all, so the thirteen-shard split modeled every shard well under budget while serial shard 12 really ran 28.4-29.8 minutes of script time and was cancelled at the 30-minute cap in three of the last four cancelled runs.
 `tests/fm-remote-secondmate-lifecycle-e2e.test.sh` is packed at 1098288 ms, the second-slowest of three samples (945073, 1098288, 1554000 ms); the 1554000 ms sample is a single outlier that would alone overrun the packing budget.
-With the refreshed hints the lane totals about 283 minutes of script time, so fifteen shards model a worst shard near 19 minutes against the 20-minute packing target.
+With the refreshed hints the serial lane is packed so twelve shards model a worst shard near 18 minutes against the 20-minute packing target.
 The new `tests/fm-remote-herdr-identity.test.sh` serial hint is provisionally 6158 ms, from a successful local macOS arm64 `bin/fm-test-run.sh` sample on 2026-11-08. Replace it with an Ubuntu timing-artifact maximum at the next CI refresh; this is not whole-shard CI timing evidence.
 
 ## Parallel lanes
 
-The two parallel lanes use longest-processing-time assignment over those hints.
+The four parallel lanes use longest-processing-time assignment over those hints.
 [`tests/fm-pi-primary-types.test.sh`](../tests/fm-pi-primary-types.test.sh) owns its typecheck dependencies independently of the lane's installed Pi runtime.
 [`bin/fm-test-run.sh`](../bin/fm-test-run.sh) holds the duration values in `portable_parallel_weight_hints` and the ordered memberships and lane-specific prerequisite constraints beside `list_portable_parallel_1` and `list_portable_parallel_2`.
 Read the derived packing estimates with that runner's `--check-coverage`; its header and `--help` own the output fields and the selection-specific `--list-scheduled` weight rules.
@@ -149,7 +149,7 @@ No fast mode, path skips, or paid runner provisioning is part of this layout.
 
 The longer-term performance objective remains a complete green run under fifteen minutes including start delay, but the three watch-triage members still sum to about 26 minutes of CI test time.
 The immediate packing target is the runner's modeled script budget, not a claim that more shards alone can make an indivisible script faster.
-The layout uses twenty-two long-lived Linux jobs (fifteen serial, two parallel, Herdr, four lint), plus short checks and macOS; insufficient shared account capacity can erase the packing gain.
+The layout uses twenty-one long-lived Linux jobs (twelve serial, four parallel, Herdr, four lint), plus short checks and macOS; insufficient shared account capacity can erase the packing gain.
 Compare complete before/after runs, preserve cancelled and partial-run evidence, and measure a representative normal-run sample before claiming a P95 improvement.
 The workflow retains per-PR supersession and keeps only the newest of close main pushes' runs, without changing the compliance workflow's event semantics.
 

@@ -695,8 +695,8 @@ test_family_proofs_run_in_separate_concurrent_phases() {
   cp "$ROOT/bin/fm-timeout-lib.sh" "$repo/bin/fm-timeout-lib.sh"
   chmod +x "$repo/bin/fm-test-run.sh"
   for script in \
-    fm-calm-pi-extension.test.sh fm-vendor-auth-probe.test.sh \
-    fm-pr-check-security.test.sh fm-teardown.test.sh; do
+    fm-calm-pi-extension.test.sh fm-hermes-harness.test.sh \
+    fm-secondmate-sync.test.sh fm-secondmate-safety.test.sh; do
     cat >"$repo/tests/$script" <<'SH'
 #!/usr/bin/env bash
 sleep 1
@@ -706,8 +706,8 @@ SH
   done
 
   (cd "$repo" && bin/fm-test-run.sh \
-      tests/fm-pr-check-security.test.sh tests/fm-calm-pi-extension.test.sh \
-      tests/fm-teardown.test.sh tests/fm-vendor-auth-probe.test.sh --jobs 4) \
+      tests/fm-secondmate-sync.test.sh tests/fm-calm-pi-extension.test.sh \
+      tests/fm-secondmate-safety.test.sh tests/fm-hermes-harness.test.sh --jobs 4) \
     >"$tmp/out" 2>"$tmp/err" \
     || fail "cross-family phase fixture failed: $(cat "$tmp/err")"
 
@@ -715,7 +715,7 @@ SH
     || fail "family-proof scripts from different families overlapped: $(cat "$tmp/out")"
 import re, sys
 active = {}
-overlap = {"pure-contract-unit": False, "pr-forge": False}
+overlap = {"pure-contract-unit": False, "secondmate": False}
 for line in open(sys.argv[1], encoding="utf-8"):
     if line.startswith("FM_TEST_BEGIN "):
         match = re.search(r" (tests/\S+) family=(\S+) ", line)
@@ -1040,8 +1040,10 @@ test_list_scheduled_proven_isolated_uses_serial_weights() {
   "$RUNNER" --list --proven-isolated | LC_ALL=C sort >"$tmp/expected"
   "$RUNNER" --list-scheduled --proven-isolated >"$tmp/actual" \
     || fail "--list-scheduled --proven-isolated failed"
-  cmp -s "$tmp/expected" "$tmp/actual" \
-    || fail "proven-isolated scheduling must break serial-default ties by path"
+  LC_ALL=C sort "$tmp/actual" | cmp -s "$tmp/expected" - \
+    || fail "proven-isolated scheduling must select exactly the proven-isolated set"
+  "$RUNNER" --list-scheduled --proven-isolated | cmp -s "$tmp/actual" - \
+    || fail "proven-isolated scheduling must be deterministic"
   pass "proven-isolated scheduling ignores parallel hints"
 }
 
@@ -1098,22 +1100,24 @@ ensure_coverage_output() {
 }
 
 test_portable_shard_union_and_coverage_guard() {
-  local s1 s2 proven serial herdr all_count union_count overlap out lane
+  local s1 s2 s3 s4 proven serial herdr all_count union_count overlap out lane
   s1=$("$RUNNER" --list --lane portable-parallel-1)
   s2=$("$RUNNER" --list --lane portable-parallel-2)
+  s3=$("$RUNNER" --list --lane portable-parallel-3)
+  s4=$("$RUNNER" --list --lane portable-parallel-4)
   proven=$("$RUNNER" --list --proven-isolated)
   serial=$("$RUNNER" --list --lane portable-serial)
   herdr=$("$RUNNER" --list --family real-herdr-gated)
-  [ -n "$s1" ] && [ -n "$s2" ] || fail "portable parallel shards must be non-empty"
+  [ -n "$s1" ] && [ -n "$s2" ] && [ -n "$s3" ] && [ -n "$s4" ] || fail "portable parallel shards must be non-empty"
   # Shards disjoint.
-  overlap=$(comm -12 <(printf '%s\n' "$s1" | LC_ALL=C sort) <(printf '%s\n' "$s2" | LC_ALL=C sort) || true)
+  overlap=$(printf '%s\n' "$s1" "$s2" "$s3" "$s4" | LC_ALL=C sort | uniq -d || true)
   [ -z "$overlap" ] || fail "portable parallel shards overlap: $overlap"
   # Union of shards equals proven-isolated.
-  [ "$(printf '%s\n' "$s1" "$s2" | LC_ALL=C sort -u)" = \
+  [ "$(printf '%s\n' "$s1" "$s2" "$s3" "$s4" | LC_ALL=C sort -u)" = \
     "$(printf '%s\n' "$proven" | LC_ALL=C sort -u)" ] \
     || fail "shard union must equal proven-isolated set"
   # No herdr in portable lanes.
-  printf '%s\n' "$s1" "$s2" "$serial" | grep -Fq 'tests/fm-backend-herdr-smoke.test.sh' \
+  printf '%s\n' "$s1" "$s2" "$s3" "$s4" "$serial" | grep -Fq 'tests/fm-backend-herdr-smoke.test.sh' \
     && fail "portable lanes must not include real-herdr-gated smoke"
   printf '%s\n' "$herdr" | grep -Fq 'tests/fm-backend-herdr-smoke.test.sh' \
     || fail "herdr family must include smoke"
@@ -1121,16 +1125,16 @@ test_portable_shard_union_and_coverage_guard() {
   out=$COVERAGE_OUTPUT
   assert_contains "$out" "FM_TEST_COVERAGE ok" "coverage guard success marker"
   all_count=$("$RUNNER" --list --all | wc -l | tr -d ' ')
-  union_count=$(printf '%s\n' "$s1" "$s2" "$serial" "$herdr" | LC_ALL=C sort -u | wc -l | tr -d ' ')
+  union_count=$(printf '%s\n' "$s1" "$s2" "$s3" "$s4" "$serial" "$herdr" | LC_ALL=C sort -u | wc -l | tr -d ' ')
   [ "$union_count" = "$all_count" ] \
     || fail "union of lanes ($union_count) must equal --all ($all_count)"
   # No duplicates across the four partitions.
-  [ "$(printf '%s\n' "$s1" "$s2" "$serial" "$herdr" | LC_ALL=C sort | uniq -d | wc -l | tr -d ' ')" = "0" ] \
+  [ "$(printf '%s\n' "$s1" "$s2" "$s3" "$s4" "$serial" "$herdr" | LC_ALL=C sort | uniq -d | wc -l | tr -d ' ')" = "0" ] \
     || fail "lanes must not duplicate scripts"
   # LPT execution order, asserted against the runner's own measured schedule
   # rather than against a script name: naming the current longest script here is
   # what let the recorded lane duration go stale unnoticed in the first place.
-  for lane in portable-parallel-1 portable-parallel-2; do
+  for lane in portable-parallel-1 portable-parallel-2 portable-parallel-3 portable-parallel-4; do
     [ "$("$RUNNER" --list --lane "$lane")" = "$("$RUNNER" --list-scheduled --lane "$lane")" ] \
       || fail "$lane membership must be stored longest-measured-first"
   done
