@@ -650,11 +650,20 @@ run_teardown() {  # <case-dir> <id> [args...]
 }
 
 run_bootstrap() {  # <case-dir>
-  local case_dir=$1
+  local case_dir=$1 rc=0 deferred_rc=0
   FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$(home_of "$case_dir")" \
     FM_BOOTSTRAP_NETWORK=skip \
     PATH="$case_dir/fakebin:$PATH" \
-    "$BOOTSTRAP" 2>&1
+    "$BOOTSTRAP" 2>&1 || rc=$?
+  # The per-record backlog row heal runs in the deferred network pass, so a
+  # complete session start is the local pass followed by that pass. The first
+  # failing status is the one a caller sees.
+  FM_ROOT_OVERRIDE="$ROOT" FM_HOME="$(home_of "$case_dir")" \
+    FM_BOOTSTRAP_NETWORK=only \
+    PATH="$case_dir/fakebin:$PATH" \
+    "$BOOTSTRAP" 2>&1 || deferred_rc=$?
+  [ "$rc" -eq 0 ] || return "$rc"
+  return "$deferred_rc"
 }
 
 # --- dispatch ---------------------------------------------------------------

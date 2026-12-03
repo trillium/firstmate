@@ -929,6 +929,7 @@ tests/fm-hook-guard-run.test.sh 2594
 tests/fm-host-mirror-live-e2e.test.sh 64
 tests/fm-host-mirror.test.sh 19898
 tests/fm-inactive-reconcile.test.sh 76563
+tests/fm-inbox-launch.test.sh 4000
 tests/fm-inbox.test.sh 18686
 tests/fm-inflight.test.sh 1298
 tests/fm-install-herdr.test.sh 138

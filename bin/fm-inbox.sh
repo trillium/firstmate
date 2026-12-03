@@ -30,7 +30,7 @@
 #   fm-inbox.sh status
 #   fm-inbox.sh ask  <question>...
 #   fm-inbox.sh list [--ids] [--max-notes <n>] [--max-lines <n>]
-#   fm-inbox.sh drain [--ack <id>...]
+#   fm-inbox.sh drain [--ack [--allow-undispatched] <id>...]
 #
 # `note --request-id` is the idempotent capture path: a repeat of the same
 # request id returns the original note instead of creating a second one, and
@@ -75,6 +75,15 @@
 # for the session-start digest: notes past the bound are still named by id and
 # a cut body says how many lines it omitted, so a bounded listing never hides
 # that a note exists.
+# `drain --ack` refuses to acknowledge a note for a captain inbox bead (request id
+# `parlay-inbox-<bead>[-c<N>]`) while that bead has no linked task and no agent
+# comment (more than N comments for a comment note), because an ack is not a
+# dispatch and the note is the only thing that keeps the request in front of
+# firstmate. It acks the notes that pass, exits 1 if any was refused, and warns
+# but proceeds when the store cannot be read. `--allow-undispatched` is the
+# explicit override for a bead that needs no action. FM_INBOX_BEAD_CLI names the
+# store command (default `inbox`); bin/fm-inbox-launch.sh and docs/inbox-launch.md
+# own how a bead gets dispatched.
 # `ready` is the read-only primary-readiness projection (lock, wake-consumer
 # health, away posture, observation time). It never acquires the session lock
 # and never infers liveness from a lock file, a session, or a pane.
@@ -1188,27 +1197,76 @@ cmd_list() {
   [ "$any" -eq 1 ] || [ "$ids_only" -eq 1 ] || printf '(inbox empty)\n'
 }
 
+# Does the captain inbox bead behind this note show it was dispatched or
+# answered? A note whose request_id is `parlay-inbox-<bead>` (or `...-c<N>` for
+# the bead's Nth comment) is a bead the captain expects an agent to act on, so
+# acknowledging it must not be the last thing that happens to it. Prints
+# nothing and returns 0 when the bead has a linked task or a comment beyond the
+# captain's own (more than N for a comment note); prints a refusal and returns 1
+# when it has neither; prints a warning and returns 0 when the bead cannot be
+# read at all, because an unreachable store must not strand the captain's queue.
+# Notes with any other request_id (voice, plain text) are not beads and pass.
+ack_dispatch_check() { # <note-id>
+  local f="$INBOX/$1.note" rid bead n=0 json comments
+  local -a cli
+  rid=$(sed -n 's/^request_id=//p' "$f" 2>/dev/null | head -n1)
+  case "$rid" in
+    parlay-inbox-*) ;;
+    *) return 0 ;;
+  esac
+  bead=${rid#parlay-inbox-}
+  case "$bead" in
+    *-c[0-9]*) n=${bead##*-c}; bead=${bead%-c*} ;;
+  esac
+  case "$bead" in
+    ''|*[!a-z0-9.-]*) return 0 ;;
+  esac
+  command -v jq >/dev/null 2>&1 || { printf 'WARNING %s: jq is missing, so bead %s was not checked for a dispatch\n' "$1" "$bead" >&2; return 0; }
+  # shellcheck disable=SC2206 # the store command is deliberately word-split
+  cli=(${FM_INBOX_BEAD_CLI:-inbox})
+  if ! json=$("${cli[@]}" show "$bead" --json 2>/dev/null) || ! comments=$("${cli[@]}" comments "$bead" --json 2>/dev/null); then
+    printf 'WARNING %s: could not read bead %s through %s, so its dispatch was NOT verified\n' "$1" "$bead" "${cli[*]}" >&2
+    return 0
+  fi
+  if printf '%s' "$json" | jq -e 'if type == "array" then .[0] else . end | ((.dependency_count // 0) > 0) or any((.labels // [])[]; startswith("task:"))' >/dev/null 2>&1; then
+    return 0
+  fi
+  if printf '%s' "$comments" | jq -e --argjson n "$n" 'length > $n' >/dev/null 2>&1; then
+    return 0
+  fi
+  printf 'REFUSED %s: bead %s has no linked task and no reply from an agent, so acking it would drop the request.\n' "$1" "$bead" >&2
+  printf '  Dispatch it (bin/fm-inbox-launch.sh %s, or spawn by hand), or comment on the bead, then ack.\n' "$bead" >&2
+  printf '  If it truly needs no action, ack with: fm-inbox.sh drain --ack --allow-undispatched %s\n' "$1" >&2
+  return 1
+}
+
 cmd_drain() {
   if [ "${1:-}" = "--ack" ]; then
     shift
+    local allow=0
+    if [ "${1:-}" = "--allow-undispatched" ]; then allow=1; shift; fi
     if [ -f "$STATE/.handover-finishing" ] && load_wake_lib; then
       fm_finishing_guard "acknowledge captain inbox notes" || exit 1
     fi
-    [ "$#" -gt 0 ] || die "usage: fm-inbox.sh drain --ack <id>..."
+    [ "$#" -gt 0 ] || die "usage: fm-inbox.sh drain --ack [--allow-undispatched] <id>..."
     mkdir -p "$INBOX/handled"
-    local id
+    local id refused=0
     for id in "$@"; do
       if [ -f "$INBOX/$id.note" ]; then
+        if [ "$allow" -eq 0 ] && ! ack_dispatch_check "$id"; then
+          refused=1
+          continue
+        fi
         mv "$INBOX/$id.note" "$INBOX/handled/$id.note"
         printf 'acked %s\n' "$id"
       else
         printf 'already-acked %s\n' "$id"
       fi
     done
-    return 0
+    return "$refused"
   fi
   cmd_list
-  printf '\nAck with: fm-inbox.sh drain --ack <id>...\n'
+  printf '\nAck with: fm-inbox.sh drain --ack [--allow-undispatched] <id>...\n'
 }
 
 # ---------------------------------------------------------------- dispatch

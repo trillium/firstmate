@@ -703,6 +703,17 @@ fm_backlog_retain() {  # <data-dir> <id> [flag...]
 }
 
 fm_backlog_canonical_existing() {
+  # A directory resolves identically through the shell's physical cwd, which
+  # skips a perl start per call; every other path shape keeps the perl realpath.
+  # Session start resolves the same few roots once per worker record, so the
+  # saved starts add up across a large fleet.
+  if [ -d "$1" ]; then
+    local physical
+    if physical=$(CDPATH='' cd -P -- "$1" 2>/dev/null && pwd -P) && [ -n "$physical" ]; then
+      printf '%s' "$physical"
+      return 0
+    fi
+  fi
   LC_ALL=C perl -MCwd=realpath -e '
     my $resolved = realpath($ARGV[0]);
     exit 1 unless defined $resolved;
