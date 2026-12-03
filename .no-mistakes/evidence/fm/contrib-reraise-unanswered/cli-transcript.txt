@@ -1,0 +1,50 @@
+=== Scenario A: REPLY_AGE set but no PR-level interval -> no PR-level reminder (legacy fallback removed)
+--- [2026-09-16T08:01:00Z] env -u FM_CONTRIBUTIONS_RERAISE_INTERVAL FM_CONTRIBUTIONS_REPLY_AGE=3600 bin/fm-contributions.sh poll
+contribution-wake: check: contributions delivery 9d0705b473fe525359193fd138b66c7f9f29e3ad8aaa251875135c7c6dafed4f
+(exit 0)
+acked all pending at 2026-09-16T08:01:00Z
+--- [2026-09-16T20:00:00Z] env -u FM_CONTRIBUTIONS_RERAISE_INTERVAL FM_CONTRIBUTIONS_REPLY_AGE=3600 bin/fm-contributions.sh poll
+(exit 0)
+pending:
+[]
+
+=== Scenario B: interval 4h configured -> re-raise, ack snoozes from ack time, re-raise again
+--- [2026-09-16T08:01:00Z] bin/fm-contributions.sh poll
+contribution-wake: check: contributions delivery 9d0705b473fe525359193fd138b66c7f9f29e3ad8aaa251875135c7c6dafed4f
+(exit 0)
+acked all pending at 2026-09-16T08:01:00Z
+--- [2026-09-16T11:00:00Z] bin/fm-contributions.sh poll
+(exit 0)
+--- [2026-09-16T12:05:00Z] bin/fm-contributions.sh poll
+contribution-wake: check: contributions delivery b37282a9409c87b7ca00450c79184b5bedb50798d9486914f4ce818b13f9c9d1 unanswered https://github.com/o/r/pull/8 maintainer 4h
+(exit 0)
+pending:
+{"type":"unanswered","source":"https://github.com/o/r/pull/8","author":"maintainer","age":"4h"}
+acked all pending at 2026-09-16T13:00:00Z
+--- [2026-09-16T16:30:00Z] bin/fm-contributions.sh poll
+(exit 0)
+--- [2026-09-16T17:05:00Z] bin/fm-contributions.sh poll
+contribution-wake: check: contributions delivery 656bcc55dfb8f7e3e36be505a5f223f13b7340e7657c7a822865ae6d4524e83e unanswered https://github.com/o/r/pull/8 maintainer 9h
+(exit 0)
+
+=== Scenario C: our reply after the comment clears it
+--- [2026-09-16T08:31:00Z] bin/fm-contributions.sh poll
+contribution-wake: check: contributions delivery 9d0705b473fe525359193fd138b66c7f9f29e3ad8aaa251875135c7c6dafed4f
+(exit 0)
+acked all pending at 2026-09-16T08:31:00Z
+--- [2026-09-16T20:00:00Z] bin/fm-contributions.sh poll
+(exit 0)
+pending:
+[]
+
+=== Scenario D: push changing PR head after the comment clears it
+--- [2026-09-16T08:01:00Z] bin/fm-contributions.sh poll
+contribution-wake: check: contributions delivery 9d0705b473fe525359193fd138b66c7f9f29e3ad8aaa251875135c7c6dafed4f
+(exit 0)
+acked all pending at 2026-09-16T08:01:00Z
+--- [2026-09-16T09:05:00Z] bin/fm-contributions.sh poll
+(exit 0)
+--- [2026-09-16T20:00:00Z] bin/fm-contributions.sh poll
+(exit 0)
+pending:
+[]
