@@ -458,6 +458,10 @@
       "audience": "operator-current"
     },
     {
+      "path": "docs/inbox-launch.md",
+      "audience": "operator-current"
+    },
+    {
       "path": "docs/herdr-backend.md",
       "audience": "operator-current"
     },
