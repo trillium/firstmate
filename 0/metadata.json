@@ -1,0 +1,52 @@
+{
+  "cli_version": "0.11.5",
+  "checkpoint_id": "01M8WXC5WJBY8CZH7NAANF0FZ4",
+  "session_id": "01a224cc-3f86-723e-a727-38474cf9b376",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T02:57:42.432402Z",
+  "branch": "main",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "OPENCLAW_TALK_PREP.md"
+  ],
+  "agent": "Pi",
+  "model": "gpt-5.5",
+  "turn_id": "25bd89dd20ae",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 0,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 0,
+    "output_tokens": 0,
+    "api_call_count": 1
+  },
+  "skill_events_version": 1,
+  "skill_events": [
+    {
+      "id": "prompt-skill-pi-exit-2026-11-29T00:55:46.196244Z",
+      "event_type": "prompt_invocation",
+      "skill": {
+        "name": "exit"
+      },
+      "source": {
+        "agent": "pi",
+        "signal": "prompt_slash_command",
+        "confidence": "explicit"
+      },
+      "turn_id": "25bd89dd20ae",
+      "timestamp": "2026-11-29T00:55:46.196244Z",
+      "native": {
+        "command": "/exit"
+      },
+      "collapse": {
+        "target": "user_message",
+        "label": "/exit",
+        "default_collapsed": true
+      }
+    }
+  ],
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
