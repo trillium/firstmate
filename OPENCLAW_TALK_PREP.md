@@ -19,19 +19,20 @@ Posture: direct-PR, yolo on, no no-mistakes/CodeRabbit, merge+test on green. Rep
 .6 skip Grok hour · .7 Hermes one-line mention · .8 OpenClaw = framing slide + live voice-to-task demo · .11 studio presenter-only · .9 phrases "next slide"/"previous slide", capture cmd "capture note" · ~~.12 cut .11.1~~ REVERSED by captain: .11.1 (isolated Beads Bridge MCP inside the Coder workspace) is IN scope, build it
 
 ## CURRENT STATUS (overwrite this block every wake; history goes in the wake log below)
-Last updated: wake #32. If this block disagrees with the log, the newest log entry wins.
+Last updated: wake #71, 2026-12-02 19:52 PST. If this block disagrees with the log, the newest log entry wins.
 
-| # | Item | State | Evidence / PR | Next |
-|---|------|-------|---------------|------|
-| 1 | voicefirst-landing | MERGED (#2-#5), live | apex HTTPS 200, cert valid (curl verify 0) | none |
-| 2 | brain-playground | MERGED (#2), live | play.voicefirst.dev HTTPS 200 valid cert | presenter reset outside check |
-| 3 | coder-brain-studio | MERGED (#2-#6) | studio.voicefirst.dev 401 gated; real Beads MCP + attendee access merged; lnx boundaries approved | outside attendee test |
-| 4 | parlay | MERGED + LIVE (#325, #326) | phone trigger on tailnet :8450 | captain phone tap |
-| 5 | beads-bridge | MERGED + DEPLOYED (#33) | /live/variants 200 | auth check |
-| 6 | demo prep + day-of | in flight (mini0-ops talk-dayof) | DAY-OF.md unconfirmed | confirm file |
-| 7 | guard fixes | MERGED (#211) | primary synced | watch xldf |
-| 8 | failover (task-673ui) | drill PASSED in disposable home; fixes in https://github.com/trillium/firstmate/pull/212 (CI pending) | evidence on task-673ui | merge on green, tick box |
-| 9 | slides + rehearsal | plan MERGED (#4) | | schedule rehearsal with captain |
+Talk delivered 2026-10-14. Parent task-l6wjg closed 2026-10-15. The 2026-10-14 authorization does not cover later merges, discards, or project edits. Do not run failure drills that kill live services.
+
+| # | Item | State | Evidence | Next |
+|---|------|-------|----------|------|
+| 1 | voicefirst.dev | live | HTTPS 200, cert verify 0, on /, /slides/, and /fallbacks/ (2026-12-02 19:52 PST) | none |
+| 2 | play.voicefirst.dev | gated, and the demo check passed | HTTPS 403, cert verify 0. Title: "This playground needs its link". Gate marker closed:missing. Saved entries unchanged: play-vps01 expired 2026-11-24, smoke-play502 revoked, smoke-r4ah2 revoked. task-r4ah2 closed 2026-11-26 | none |
+| 3 | studio.voicefirst.dev | gated | HTTPS 401, cert verify 0 (2026-12-02 19:52 PST) | none this wake |
+| 4 | voicefirst-landing PR 87 | open, mergeable, merge state clean, checks green (2026-10-19) | https://github.com/trillium/voicefirst-landing/pull/87 rechecked 2026-12-02 | no owning task; left unmerged |
+| 5 | firstmate PR 393 | merged 2026-11-08 | https://github.com/trillium/firstmate/pull/393 | none |
+| 6 | phone slide + rehearsal | still open on the day-of checklist | unchecked boxes in this pad | needs a person |
+| 7 | pane triage | 130 panes, 43 blocked at 19:50 PST | data/pane-triage/latest.md | 23 exited shells, 13 waiting on a person, 7 usage-limited, 1 needs a login; left as they are |
+| 8 | remote-harness-wrap required assertions | read as proven on main 8053f59 (2026-11-28), same commit this wake | ASSERTIONS.md. B1 proven via WebDAV. evidence/file-plane/remote-linux-b2.log is still plane ssh-sync. C7 partial, C8 unsupported, D4 unproven. C4 is proven | do not call the file plane a live mount |
 
 ## DEADLINES (all local time, 2026-10-13/14)
 - 04:00: primary failover tested (drill + switch-back). Claude 5h window ends about 04:26; codex is unavailable, so route to grok / opencode-go / agy.
@@ -462,3 +463,83 @@ robots-h36m (Monitor guard, fixed, needs PR), robots-xldf (wake flood, mitigated
 - In flight: none.
 - Next: studio load test, failure drills, mini1 clean build; wire pane-triage into wake digest.
 - Blocked (captain-only): slot length, agent-path pick for slide 11, read slide 14 vs reality, phone/cellular checks (review-rbnd).
+
+## Wake #67 — 2026-11-26 14:49 PST (grok continuity; Claude limit exhausted, reset unknown)
+**Done**
+- Session start finished. This session holds the lock. Primary is grok.
+- voicefirst.dev, /slides/, and /fallbacks/ are HTTPS 200, cert verify 0. studio.voicefirst.dev is 401, cert verify 0. play.voicefirst.dev is 403, cert verify 0: gate page "This playground needs its link" (vf-gate=closed:missing). Not the 2026-11-16 Caddy 502.
+- task-play502 is closed (2026-11-22). mini0-ops on 2026-11-23: the 403 is the gate without a share link, not an outage.
+- https://github.com/trillium/voicefirst-landing/pull/87 is still open, mergeable, checks green from 2026-10-19. Left unmerged: no task owns it, and the 2026-10-14 talk authorization has ended.
+- https://github.com/trillium/firstmate/pull/393 merged 2026-11-08.
+- The pad on disk ended at wake #66. The 2026-11-16 site check was on task-r4ah2 and task-play502, not in this log.
+- Pane triage at 14:48 PST: 100 panes, 38 blocked. Mostly exited shells. Three firstmate panes are rate-limited. Not closed or relaunched.
+**In flight**
+- task-r4ah2 stays open until the captain opens the playground with its share link and runs create, list, and reset.
+- Home summary unpublished since 2026-11-14. Refresh still exceeds its 60s deadline (last log line 2026-11-26T22:45:13Z). Tracked as robots-vmh4v. Not reproduced again this wake; the log is already current.
+- This firstmate copy is 14 commits behind its origin and diverged, so the sync left it untouched. Other stuck copies were left untouched too.
+**Next**
+- Do not run failure drills. Do not merge PR 87 without an owning task.
+- robots-aeobb: hash.sh's presenter token and the live playground's presenter token differ. Left for a fix. Neither token was rotated.
+**Blocked**
+- Claude limit is exhausted (reset unknown). This session continues on grok.
+
+## Wake #68 — grok continuity, remote-harness-wrap ledger
+**Done**
+- Session already held from the earlier start this conversation. Ledger read at projects/remote-harness-wrap ASSERTIONS.md on main 8a7b99d (pull 7 merged).
+- Required assertions are proven except B1, which is unsupported on the Mac provider. B2-B9 were measured with a tar-over-ssh copy, not a live mount.
+- Optional gaps still recorded: C4 partial, C7 partial, C8 unsupported, D4 unproven.
+**Next**
+- A live provider mount is the remaining required proof. Do not call the system feature-complete until B1 is proven.
+**Also done after the first write**
+- Opened the closed-gate page in a background tab, read "This playground needs its link", and closed that tab.
+- Minted smoke-r4ah2 (15 min, 1 seat), ran the remote smoke, revoked it. List shows it revoked.
+- Capture created demo-task-3q21. The hash.sh presenter value got 401 on delete. The service's own presenter token deleted it (200) and POST /api/reset returned 200 (24 beads, 27 links). Smoke bead gone. task-r4ah2 closed.
+
+## Wake #69 — 2026-11-30 03:21 PST (grok continuity; Claude limit exhausted, reset unknown)
+**Done**
+- Session start finished. This session holds the lock. Primary is grok.
+- voicefirst.dev, /slides/, and /fallbacks/ are HTTPS 200, cert verify 0. studio.voicefirst.dev is 401, cert verify 0. play.voicefirst.dev is 403, cert verify 0. The page title says the playground needs its link. The gate marker is closed:missing.
+- https://github.com/trillium/voicefirst-landing/pull/87 is still open, mergeable, merge state clean. Checks last succeeded 2026-10-19. Left unmerged.
+- Pane triage at 03:21 PST: 115 panes, 34 blocked. Mostly exited shells. A few firstmate panes are usage-limited or need a login. Left as they are.
+- remote-harness-wrap ASSERTIONS.md at 8053f59 (2026-11-28) marks every required assertion proven, including B1 via WebDAV. evidence/file-plane/remote-linux-b2.log is plane ssh-sync (2026-11-26). The preamble still says B2–B9 were a tar-over-ssh copy, not a live mount.
+- robots-aeobb is still open. No presenter token was rotated. robots-016y4 (fable prefix) was not initialized: the recorded diagnosis says init can touch the shared database.
+**In flight**
+- Home summary unpublished since 2026-11-14. Refresh still exceeds its 60s deadline (635 failed attempts). Bound not raised.
+**Next**
+- Do not run failure drills. Do not merge PR 87. Do not treat B2–B9 as a live mount.
+- Do not rotate the presenter tokens until one source is chosen.
+- robots-nq56m: `stats` fails on whisp, task, and brain because the blocked-count query builds placeholders and does not pass them. A ship is in flight for that one-call fix (task-pass-blocked-count-placeholders-in-stats-e0). fable init was not run.
+**Blocked**
+- Claude limit is exhausted (reset unknown). This session continues on grok.
+
+## Wake #70 — 2026-12-02 19:42 PST (grok continuity; Claude limit exhausted, reset unknown)
+**Done**
+- Session start finished. This session holds the lock. Primary is grok.
+- voicefirst.dev, /slides/, and /fallbacks/ are HTTPS 200, cert verify 0. studio.voicefirst.dev is 401, cert verify 0. play.voicefirst.dev is 403, cert verify 0. The page title says the playground needs its link. The gate marker is closed:missing.
+- https://github.com/trillium/voicefirst-landing/pull/87 is still open, mergeable, merge state clean. Checks last succeeded 2026-10-19. Left unmerged.
+- Pane triage at 19:39 PST: 130 panes, 44 blocked. 23 exited shells, 13 waiting on a person, 7 usage-limited, 1 needs a login. Left as they are.
+- remote-harness-wrap is still 8053f59 (2026-11-28). Required assertions still read as proven, including B1 via WebDAV. evidence/file-plane/remote-linux-b2.log is still plane ssh-sync. C7 partial, C8 unsupported, D4 unproven. C4 now reads proven.
+- The stats failure (unbound placeholder on whisp, task, and brain) is closed. https://github.com/trillium/brain/pull/102 is merged. No new stats ship this wake.
+- robots-aeobb is still open. No presenter token was rotated.
+**In flight**
+- Home summary unpublished since 2026-11-14T22:22:35Z. 598 failed attempts. Last line 2026-12-03T03:41:08Z is only the 60-second deadline. Bound not raised. The quiet log does not name a phase, and a direct run that hits the same deadline also does not name one.
+**Next**
+- Do not run failure drills. Do not merge PR 87. Do not treat B2–B9 as a live mount.
+- Do not rotate the presenter tokens until one source is chosen.
+- Phone slide check and rehearsal still need a person.
+**Blocked**
+- Claude limit is exhausted (reset unknown). This session continues on grok.
+
+## Wake #71 — 2026-12-02 19:52 PST (Claude primary again; window reset)
+**Done**
+- Primary switched back to Claude from grok. Session start finished and this session holds the lock.
+- voicefirst.dev, /slides/, /fallbacks/ HTTPS 200, cert verify 0. studio 401, play 403 (gate), cert verify 0 on both.
+- https://github.com/trillium/voicefirst-landing/pull/87 still open, merge state clean. Left unmerged (no owning task).
+- Pane triage 19:50 PST: 130 panes, 43 blocked, mostly exited shells. Left as they are.
+**In flight**
+- Home summary refresh still failing at its 60s deadline (robots-vmh4v). Bound not raised.
+**Next**
+- Do not run failure drills. Do not merge PR 87. Presenter tokens untouched (robots-aeobb).
+- Phone slide check and rehearsal still need a person.
+**Blocked**
+- None. Claude limit no longer blocks.
