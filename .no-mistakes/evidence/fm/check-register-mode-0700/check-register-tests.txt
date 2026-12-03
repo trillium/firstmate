@@ -1,0 +1,8 @@
+ok - mode 0600 check is normalized to 0700 and registered
+ok - interrupted normalization leaves no temporary check copy
+ok - unsafe check is refused loudly and names the check
+ok - normalization does not follow a swapped check symlink
+ok - normalization refuses a swapped FIFO input
+ok - normalization refuses a swapped hard-link input
+ok - generated temp hard-link swap is refused without touching target
+exit=0

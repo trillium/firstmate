@@ -1,0 +1,36 @@
+## S1: 0644 check is normalized to 0700 and registered
+before: mode=644 sha=b4d644d427959490
+registered: state/t1.check.sh
+rc=0
+after: mode=700 sha=b4d644d427959490
+trust mode=600:
+fm-custom-check-v1
+b4d644d4279594903f1a9911956432d9473041f2984fc6014c14d7402c7d126c
+
+## S2: already-0700 check registered in place (same inode)
+registered: state/t2.check.sh
+rc=0 inode-same=yes
+
+## S3: symlinked check is refused, target untouched
+error: custom check is unavailable
+rc=1 target-mode=644 trust-exists=no
+
+## S4: hard-linked check is refused before any chmod, with error naming the check
+error: custom check state/t4.check.sh must be a single-link file on the state device; not registered, the watcher will refuse it
+rc=1 mode=644 trust-exists=no
+
+## S5: FIFO check is refused without blocking
+error: custom check is unavailable
+rc=1 trust-exists=no
+
+## S6: restrictive umask 0777 still yields mode 0700 and registers
+registered: state/t6.check.sh
+rc=0 mode=700 trust-mode=600
+
+## Watcher-side acceptance (fm_custom_check_registered) for normalized checks
+t1: watcher accepts
+t2: watcher accepts
+t6: watcher accepts
+
+## Leftover temp files in state:
+none
