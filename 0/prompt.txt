@@ -1,0 +1,34 @@
+➜  pi update
+Extensions are skipped. Run pi update --extensions to update extensions.
+error: pi cannot self-update this installation.
+Update @earendil-works/pi-coding-agent@1.7.0 using the package manager, wrapper, or source checkout that provides this installation.
+
+Location of pi executable: /Users/trilliumsmith/.bun/bin/pi
+
+---
+
+.
+
+---
+
+⁣FIRSTMATE_OP: v1 watcher: FIRSTMATE WATCHER WAKE: check: captain inbox note pending: inbox:1796266608-raLUZJ
+
+Run bin/fm-wake-drain.sh first and handle the queued wake. Watcher continuity is extension-owned.
+
+---
+
+⁣FIRSTMATE_OP: v1 watcher: FIRSTMATE WATCHER WAKE: signal: /Users/trilliumsmith/fm_home/firstmate/state/macbook-ops.status /Users/trilliumsmith/fm_home/firstmate/state/mini0-ops.status /Users/trilliumsmith/fm_home/firstmate/state/task-fm-mcp-doorway-run.status /Users/trilliumsmith/fm_home/firstmate/state/task-macbook-reinstall-loss.status /Users/trilliumsmith/fm_home/firstmate/state/task-fm-mcp-doorway-run.turn-ended /Users/trilliumsmith/fm_home/firstmate/state/task-macbook-reinstall-loss.turn-ended
+
+Run bin/fm-wake-drain.sh first and handle the queued wake. Watcher continuity is extension-owned.
+
+---
+
+⁣FIRSTMATE_OP: v1 watcher: FIRSTMATE WATCHER WAKE: signal: /Users/trilliumsmith/fm_home/firstmate/state/mini0-ops.status
+
+Run bin/fm-wake-drain.sh first and handle the queued wake. Watcher continuity is extension-owned.
+
+---
+
+⁣FIRSTMATE_OP: v1 watcher: FIRSTMATE WATCHER WAKE: check: captain inbox note pending: inbox:1796267691-KCVukT
+
+Run bin/fm-wake-drain.sh first and handle the queued wake. Watcher continuity is extension-owned.

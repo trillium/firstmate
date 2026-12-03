@@ -1,0 +1,27 @@
+{
+  "cli_version": "0.11.5",
+  "checkpoint_id": "01M8YFFMZZS4FN916FTSBTBCP0",
+  "session_id": "01a239d6-121f-7022-bb80-cdb21f611e59",
+  "strategy": "manual-commit",
+  "created_at": "2026-12-03T17:33:25.328824Z",
+  "branch": "main",
+  "checkpoints_count": 1,
+  "save_step_count": 1,
+  "files_touched": [
+    "OPENCLAW_TALK_PREP.md"
+  ],
+  "agent": "Pi",
+  "model": "deepseek-v4.1-flash",
+  "turn_id": "cfea3c1aa882",
+  "compact_transcript_start": 0,
+  "token_usage": {
+    "input_tokens": 1153315,
+    "cache_creation_tokens": 0,
+    "cache_read_tokens": 11593728,
+    "output_tokens": 53981,
+    "api_call_count": 68
+  },
+  "session_metrics": {
+    "turn_count": 1
+  }
+}
