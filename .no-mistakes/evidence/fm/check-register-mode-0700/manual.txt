@@ -1,0 +1,13 @@
+== 0600 owner
+registered: state/t1.check.sh
+rc=0
+total 16
+-rw-------@ 1 trilliumsmith  staff  84 Dec  4 01:41 t1.check-trust
+-rwx------@ 1 trilliumsmith  staff  18 Dec  4 01:41 t1.check.sh
+== 0660
+error: custom check state/t2.check.sh must be owned by the operator and not group- or world-writable; not registered, the watcher will refuse it
+rc=1
+total 24
+-rw-------@ 1 trilliumsmith  staff  84 Dec  4 01:41 t1.check-trust
+-rwx------@ 1 trilliumsmith  staff  18 Dec  4 01:41 t1.check.sh
+-rw-rw----@ 1 trilliumsmith  staff  10 Dec  4 01:41 t2.check.sh
