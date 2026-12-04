@@ -1,0 +1,27 @@
+# Lab home: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9 (marked disposable); projects alpha, beta under /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/tmp.ePMN1jHo3l
+$ backlog row:
+- [ ] pm-bad - mismatch probe (repo: alpha) (kind: ship) (since 2026-12-04)
+
+$ fm-spawn.sh pm-bad <W>/beta --mode no-mistakes --yolo off   # item records repo alpha
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9
+warning: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9/data/pm-bad/launch-brief.md records no ship branch; defaulting to legacy branch fm/pm-bad
+warning: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9/data/pm-bad/launch-brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+error: project mismatch for pm-bad: its backlog item records repo alpha but the spawn targets project beta (/private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/tmp.ePMN1jHo3l/beta); pass the alpha project directory, or correct the item's repo if the item is wrong
+exit=1
+
+$ fm-spawn.sh pm-missing <W>/alpha --mode no-mistakes --yolo off   # no backlog item
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9
+warning: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9/data/pm-missing/launch-brief.md records no ship branch; defaulting to legacy branch fm/pm-missing
+warning: /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9/data/pm-missing/launch-brief.md records no delivery contract line (scaffolded before ship briefs recorded one); launching on the explicit --mode no-mistakes - confirm its definition of done matches
+error: task pm-missing has no backlog item in this home, so dispatching it would leave a worker no record owns; add it first (bin/fm-tasks-axi.sh add pm-missing '<title>' --kind ship --repo alpha) and re-run
+exit=1
+
+--- side effects after refusals ---
+state dir:
+.fm-lab-tmux-dir
+.last-watcher-beat
+tmux windows on lab socket:
+primary:0: zsh* (1 panes) [80x24] 
+beta worktrees/branches:
+/private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/tmp.ePMN1jHo3l/beta  1b00ad7 [main]
+* main

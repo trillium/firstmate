@@ -1,0 +1,4 @@
+$ fm-spawn.sh pm-bad <W>/beta --relaunch   # relaunch path skips the project-match gate
+fm-gate-refuse: gate agent lifecycle permitted only against lab home /private/var/folders/d9/2d5w27z5775c_r1qcw57vzzr0000gn/T/fm-lab.4Pk2H9
+error: --relaunch takes the task id only; its project or home comes from the task's own record
+exit=1
