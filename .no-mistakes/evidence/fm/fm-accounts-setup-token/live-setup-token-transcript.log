@@ -1,0 +1,44 @@
+## 1. helper: child env gets the token; argv does not; VAR=value launch works
+child FOO=bar token-matches=yes argv-has-token=1
+(note: the sentinel is passed as $1 only so the child can compare it; argv-has-token counts the shell's own argv)
+child FOO=bar token-set=yes argv-has-token=1
+## 2. helper + real claude auth status (no network, synthetic token)
+{"loggedIn":true,"authMethod":"oauth_token"}
+## 3. helper refusals (exit code + message; token never printed)
+[loose] rc=1 error: config/claude-accounts declares a setup-token account, but the token file $T/tok/loose is readable by group or other; run chmod 600 on it
+[missing] rc=1 error: config/claude-accounts declares a setup-token account, but the token file $T/tok/missing does not exist
+[multi] rc=1 error: config/claude-accounts declares a setup-token account, but the token file $T/tok/multi must hold one token with no spaces or line breaks
+[empty] rc=1 error: config/claude-accounts declares a setup-token account, but the token file $T/tok/empty is empty; write the output of claude setup-token into it
+[dir] rc=1 error: config/claude-accounts declares a setup-token account, but the token file $T/tok/dir is not a regular file
+## 4. real fm-spawn ship on a declared setup-token account (raw launch with VAR=value)
+spawn rc=0
+spawned live-tok harness=claude kind=ship mode=no-mistakes yolo=off window=firstmate:fm-live-tok worktree=$T/wt account=token:$T/tok/a.token
+launch text: export COMPACT_ADVISER_DISABLE=1; export FM_TASK_INBOX='/private$T/home/state/live-tok.inbox'; '/Users/mini0/.no-mistakes/worktrees/678dfbb81175/01M8YTSBXF7ZSCJPY9X5Q5JESR/bin/fm-osc7501.sh' arm --task 'live-tok' --harness 'claude' --backend 'tmux' --kind 'ship' --state '/private$T/home/state' --config '$T/home/config' --target 'firstmate:fm-live-tok' --agent-bin '' >/dev/null || true
+'/Users/mini0/.no-mistakes/worktrees/678dfbb81175/01M8YTSBXF7ZSCJPY9X5Q5JESR/bin/fm-git-strip-ai-trailers.sh' env-file '/private$T/home/state/live-tok.git-hooks' '/tmp/fm-live-tok+e4915a729c900790844667425167351ac1b1268374c5c4a1abab32c7752ffa79/git-config.s1796331572.90300.32030.sh' && . '/tmp/fm-live-tok+e4915a729c900790844667425167351ac1b1268374c5c4a1abab32c7752ffa79/git-config.s1796331572.90300.32030.sh' || return 1 2>/dev/null || exit 1; export FM_HOME='$T/home'; env -u CLAUDE_CODE_USE_BEDROCK -u CLAUDE_CODE_USE_VERTEX -u CLAUDE_CODE_USE_FOUNDRY -u CLAUDE_CODE_USE_ANTHROPIC_AWS -u CLAUDE_CODE_USE_MANTLE -u ANTHROPIC_AUTH_TOKEN -u ANTHROPIC_API_KEY -u CLAUDE_CODE_OAUTH_TOKEN -u ANTHROPIC_PROFILE -u ANTHROPIC_FEDERATION_RULE_ID -u CLAUDE_CONFIG_DIR '/Users/mini0/.no-mistakes/worktrees/678dfbb81175/01M8YTSBXF7ZSCJPY9X5Q5JESR/bin/fm-claude-token-exec.sh' '$T/tok/a.token' env -u CURSOR_AGENT -u CURSOR_INVOKED_AS -u GEMINI_CLI FM_LIVE=1 claude auth status
+'/Users/mini0/.no-mistakes/worktrees/678dfbb81175/01M8YTSBXF7ZSCJPY9X5Q5JESR/bin/fm-osc7501.sh' disarm --state '/private$T/home/state' >/dev/null 2>/dev/null || true
+meta account line: account=token:$T/tok/a.token
+token absent from launch text and state records
+token absent from spawn output
+running recorded launch in a pane-like env carrying a different ambient token and API key:
+{"loggedIn":true,"authMethod":"oauth_token"}
+same, but with FM_LIVE/env probe instead of claude, to show which token reached the process:
+FM_LIVE=1 ANTHROPIC_API_KEY=unset token-is-file=yes
+## 5. raw command setting its own token refuses
+rc=1 error: config/claude-accounts pins Claude workers, but the raw launch command sets CLAUDE_CODE_OAUTH_TOKEN, which would override the pinned account; remove CLAUDE_CODE_OAUTH_TOKEN from the raw command, or change or remove config/claude-accounts
+## 6. spawn on a group/other-readable token file refuses before launch
+rc=1 error: config/claude-accounts declares a setup-token account, but the token file $T/tok/a.token is readable by group or other; run chmod 600 on it
+## 7. single pin config/claude-account refuses token: (list moved away)
+rc=1 error: config/claude-account must hold 'ordinary' or one absolute path on a single line with no control characters: $T/home/config/claude-account
+## 8. quota report: setup-token entry unmeasured, token file never read (token file chmod 000)
+claude-account-quota:
+  row: $T/second  root=$T/second  uncertainty: quota unknown (unavailable: Claude profile credentials missing)
+  row: $T/second  root=$T/second  uncertainty: no applicable quota scope
+  row: token:$T/tok/a.token  root=-  uncertainty: setup-token account has no config root for quota-axi to read
+quota rc=0
+SCRATCH=/tmp/fmlive.ovktOi
+## 1b. argv of a process launched through the helper, read from outside with ps (token in env, not argv)
+argv: sleep 5
+argv contains token: 0
+env contains token: CLAUDE_CODE_OAUTH_TOKEN=<present>
+env contains FOO=bar: FOO=bar
+NOTE: in step 1 above, argv-has-token=1 is a probe artifact (the sh -c script text contains the grep pattern LIVESENTINEL itself); step 1b reads argv from outside with ps and shows the token is absent from argv and present only in the environment.
