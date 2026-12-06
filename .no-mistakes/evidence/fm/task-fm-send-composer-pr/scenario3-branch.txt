@@ -1,0 +1,16 @@
+--- idle pane
+                                                                                                                                                                                    ◐ medium · /effor
+❯ Try "refactor fm-test-run.sh"
+  ⏵⏵ auto mode on (shift+tab to cycle) · PR #8519 · ← 2 agents
+--- pane with draft+newline
+                                                                                                                                                                                ctrl+g to edit in Nvim
+❯ hello
+  ⏵⏵ auto mode on (shift+tab to cycle) · PR #8519
+agent_state=unreadable
+composer_state=unknown
+rec
+ring_rc=0 note=[]
+--- pane after ring
+                                                                                                                                                                                    ◐ medium · /effor
+❯ Once fixed, resend your message
+  ⏵⏵ auto mode on (shift+tab to cycle) · PR #8519 · ← 2 agents
