@@ -1,0 +1,7 @@
+ok - inbox: a steer is written durably and round-trips byte-exact with a self-describing doorbell
+ok - inbox: a hostile-name doorbell executes as a no-op in bare shells
+ok - inbox: terminal-control inbox names are rejected without typing
+ok - inbox: the ring skips dead or missing endpoints and still rings live or unclassifiable endpoints
+ok - inbox: the ring submits its own stuck doorbell, clears and restores other pending text, and retries a lost Enter once on both paths
+ok - inbox: the stuck-doorbell submit defers only to a native busy the recorded verdict does not overrule
+ok - inbox: the ring clears stray composer text, rings, and restores the text on a stub pane

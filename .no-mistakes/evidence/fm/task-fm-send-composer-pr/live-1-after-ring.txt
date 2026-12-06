@@ -1,0 +1,40 @@
+
+ ▐▛███▛█   Claude Code v2.1.336
+▝▜██████▀  Sonnet 5.5 · Claude Max
+ ▝▝   ▝▝   /Users/trilliumsmith
+
+▎ Using Sonnet 5.5 (from .claude/settings.json) · /model
+
+❯ : Firstmate instruction waiting: list "$FM_TASK_INBOX"/*.msg in your 't1.inbox' steering inbox, read and act on each
+  in numeric order, then mv each into its handled/.
+
+⏺ Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew at
+  https://claude.ai/settings/billing (if you just paid, try again shortly), or use an Anthropic API key instead
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                                                Update available · run brew upgrade claude-code@latest
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+❯ my pending draft
+────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+  ⏵⏵ auto mode on (shift+tab to cycle)

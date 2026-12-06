@@ -1,0 +1,10 @@
+== draft + one trailing blank row
+rc=0 out=[hello]
+== draft + several padding rows
+rc=0 out=[hello]
+== draft, nothing after
+rc=0 out=[hello]
+== framed composer, draft + trailing newline (blank row, then rule)
+rc=1 out=[]
+== framed composer, draft only
+rc=0 out=[hello]
