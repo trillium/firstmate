@@ -2539,32 +2539,51 @@ test_finished_parked_is_off_without_the_switch() {
   pass "finished-parked: without config/finished-parked-stale-bound the parked bound is never used and Phase 0 bounds the repeat"
 }
 
+# The redraw of <case> was absorbed by the Phase 0 repeat bound rather than by
+# a parked absorb.
+finished_parked_phase0_absorbed() {  # <case>
+  grep -F "absorbed stale (repeat of an already-surfaced unchanged terminal status)" \
+    "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" >/dev/null \
+    || fail "$1: the redraw was not absorbed as a Phase 0 repeat: $(cat "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" 2>/dev/null)"
+  ! grep -F "absorbed stale (finished and parked" "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" >/dev/null \
+    || fail "$1: a refused exemption still recorded a parked absorb"
+}
+
 test_finished_parked_wedges_still_alarm() {
   local redraw
   redraw="$TMP_ROOT/finished-parked-wedge-redraw.txt"
   printf 'quiet pane (redrawn)' > "$redraw"
+  # Each case below is one the parked exemption refuses. Its first sight
+  # alarmed; the redraw of that already-surfaced, unchanged status is then
+  # bounded by this fork's default Phase 0 repeat bound
+  # (docs/laya-stale-wake-triage.md), never by a parked absorb.
   # The worker reported done, was then sent to validate, and has gone silent
   # on its own failed run: a pipeline failure is still the worker's to answer.
-  finished_parked_redraw_alarms wedge-failed-run 'done: implementation complete, ready to validate' \
+  ! finished_parked_redraw_alarms wedge-failed-run 'done: implementation complete, ready to validate' \
     'state: failed · source: run-step · run failed' "$redraw" claude \
-    || fail "a worker silent on its own failed run stopped alarming on a redraw"
+    || fail "a worker silent on its own failed run re-alarmed inside the Phase 0 window"
+  finished_parked_phase0_absorbed wedge-failed-run
   # A worker's own failure report whose run has failed too leaves that run
   # failure for the worker to answer.
-  finished_parked_redraw_alarms wedge-failed-own-run 'failed: build broke on the branch' \
+  ! finished_parked_redraw_alarms wedge-failed-own-run 'failed: build broke on the branch' \
     'state: failed · source: run-step · run failed' "$redraw" claude \
-    || fail "a worker silent on a failed run after its own failed: report stopped alarming on a redraw"
+    || fail "a worker silent on a failed run after its own failed: report re-alarmed inside the Phase 0 window"
+  finished_parked_phase0_absorbed wedge-failed-own-run
   # A run parked at a gate the worker owes an answer to is a stopped worker,
   # not a finished one.
-  finished_parked_redraw_alarms wedge-parked-gate 'done: implementation complete, ready to validate' \
+  ! finished_parked_redraw_alarms wedge-parked-gate 'done: implementation complete, ready to validate' \
     'state: parked · source: run-step · parked at review: 2 finding(s)' "$redraw" claude \
-    || fail "a worker silent at its own parked gate stopped alarming on a redraw"
+    || fail "a worker silent at its own parked gate re-alarmed inside the Phase 0 window"
+  finished_parked_phase0_absorbed wedge-parked-gate
   # A ready report the supervisor refused leaves the lane with work to do.
-  finished_parked_redraw_alarms wedge-refused-ready 'done: ready in branch fm/parked' \
+  ! finished_parked_redraw_alarms wedge-refused-ready 'done: ready in branch fm/parked' \
     'state: blocked · source: status-log · local-only done head differs from the recorded head' "$redraw" claude \
-    || fail "a lane whose ready report was refused stopped alarming on a redraw"
+    || fail "a lane whose ready report was refused re-alarmed inside the Phase 0 window"
+  finished_parked_phase0_absorbed wedge-refused-ready
   # A worker steered after its ready report ran a new turn and then stopped at
   # its prompt without a new status line: it may be wedged mid-task, so its
-  # first idle redraw after that turn alarms again.
+  # first idle redraw after that turn alarms again (the recorded turn also ends
+  # the Phase 0 repeat window, so neither bound absorbs it).
   finished_parked_redraw_alarms wedge-steered-turn 'done: ready in branch fm/parked' \
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" claude steer \
     || fail "a finished lane that ran a new turn after its record stopped alarming on a redraw"
@@ -2576,10 +2595,11 @@ test_finished_parked_wedges_still_alarm() {
   finished_parked_redraw_alarms wedge-unseen-turn 'done: ready in branch fm/parked' \
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" claude unseen \
     || fail "a finished lane that ran a turn no poll saw busy stopped alarming on a redraw"
-  pass "finished-and-parked exemption leaves failed and parked runs, refused reports, and later turns alarming"
+  pass "finished-and-parked exemption leaves failed and parked runs and refused reports to the Phase 0 repeat bound, and later turns alarming"
 }
 
-# Every refused exemption keeps the alarm and logs the signal that refused it.
+# Every refused exemption logs the signal that refused it; the redraw is then
+# left to the Phase 0 repeat bound.
 finished_parked_refusal_logged() {  # <case-state> <reason>
   grep -F "finished-and-parked exemption refused ($2): parked" "$1/.watch-triage.log" >/dev/null \
     || fail "a refused exemption did not log '$2': $(cat "$1/.watch-triage.log" 2>/dev/null)"
@@ -2603,13 +2623,15 @@ test_finished_parked_refusals_name_their_signal() {
     || fail "an open decision's redraw was not absorbed as a Phase 0 repeat: $(cat "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" 2>/dev/null)"
   # A lane kind whose done line does not close its decisions still holds the
   # blocker it reported before that line.
-  FINISHED_PARKED_KIND=custom finished_parked_redraw_alarms refuse-open-blocker \
+  ! FINISHED_PARKED_KIND=custom finished_parked_redraw_alarms refuse-open-blocker \
     "$(printf 'blocked: waiting on credentials\ndone: ready in branch fm/parked')" \
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" claude \
-    || fail "a done lane with a blocker still open stopped alarming on a redraw"
+    || fail "a done lane with a blocker still open re-alarmed inside the Phase 0 window"
+  finished_parked_phase0_absorbed refuse-open-blocker
   finished_parked_refusal_logged "$FINISHED_PARKED_CASE_STATE" 'no open decision or blocker: the status log still holds one open'
   # Claude's Stop hook settles the turn while a background shell keeps
-  # running; the pane's background-work dialog is what says so.
+  # running; the pane's background-work dialog is what says so, and that new
+  # dialog screen is not a repeat Phase 0 bounds, so it alarms.
   picker="$TMP_ROOT/finished-parked-picker.txt"
   printf '%s\n' \
     'Background work is running' \
@@ -2625,11 +2647,12 @@ test_finished_parked_refusals_name_their_signal() {
   finished_parked_refusal_logged "$FINISHED_PARKED_CASE_STATE" \
     'no visible background work: the pane shows Claude background-task exit picker'
   # No busy-state record at all is no idle verdict, so it cannot be parked.
-  finished_parked_redraw_alarms refuse-unknown-verdict 'done: ready in branch fm/parked' \
+  ! finished_parked_redraw_alarms refuse-unknown-verdict 'done: ready in branch fm/parked' \
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" '' \
-    || fail "a done lane with no recognised idle verdict stopped alarming on a redraw"
+    || fail "a done lane with no recognised idle verdict re-alarmed inside the Phase 0 window"
+  finished_parked_phase0_absorbed refuse-unknown-verdict
   finished_parked_refusal_logged "$FINISHED_PARKED_CASE_STATE" 'idle pane: busy-state verdict is unknown missing'
-  pass "finished-and-parked exemption is refused, with the refusing signal logged, for open decisions (then bounded by Phase 0), blockers, background work, and unrecognised verdicts"
+  pass "finished-and-parked exemption is refused, with the refusing signal logged, for open decisions, blockers, background work, and unrecognised verdicts; repeats of an unchanged decision, blocker or unrecognised verdict are then bounded by Phase 0"
 }
 
 # --- stale pane, STALE terminal status overridden by an active run: absorbed ---

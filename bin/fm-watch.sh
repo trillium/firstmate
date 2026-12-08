@@ -3448,20 +3448,6 @@ terminal_repeat_stale_bound() {  # <window-key> <task>
   stale_wait_throttled "$key" "$STALE_WAIT_DECLARATION"
 }
 
-# Whether this home's opt-in finished-and-parked bound alone judges <task>'s
-# terminal record: with config/finished-parked-stale-bound present, a `done:` or
-# `failed:` record is either parked (that bound absorbs it) or still owes work
-# (a failed run, a parked gate, a refused report, a turn after the record), and
-# that verdict must not be overridden by the Phase 0 repeat bound. A
-# needs-decision or blocked repeat stays Phase 0's to bound.
-finished_parked_owns_record() {  # <task>
-  local verb
-  [ -n "$1" ] && [ -e "$CONFIG/finished-parked-stale-bound" ] || return 1
-  status_line_verb "$(last_status_line "$STATE/$1.status")" verb
-  case "$verb" in done|failed) return 0 ;; esac
-  return 1
-}
-
 # Record a stale verdict in the decision log (bin/fm-wake-decision-lib.sh owns
 # the row). <hold> is open|none|unread as the deciding branch learned it, and
 # <seq> is the queued row of a surfaced wake. Never changes the verdict.
@@ -5381,8 +5367,7 @@ EOF
               clear_write_tracking "$key"
               triage_log "absorbed stale (finished and parked: $FINISHED_PARKED_VERDICT, first sight of this record already surfaced): $w"
               stale_decision_log "$w" "$task" absorb finished-parked none
-            elif [ -z "$STALE_WAIT_DECLARATION" ] && ! finished_parked_owns_record "$task" &&
-              terminal_repeat_stale_bound "$key" "$task"; then
+            elif [ -z "$STALE_WAIT_DECLARATION" ] && terminal_repeat_stale_bound "$key" "$task"; then
               # No captain call or finished-parked bound covers this line, but it
               # was already presented whole and is unchanged: a repeat sighting
               # of the same surfaced done/decision/blocker is absorbed for one
@@ -5391,8 +5376,9 @@ EOF
               # alarm branch records this declaration so only its repeats are
               # bounded. It runs after the opt-in finished-parked bound because
               # it always sets a declaration, which would otherwise keep that
-              # bound from ever being consulted, and it leaves a done or failed
-              # record to that bound alone in a home that opted into it.
+              # bound from ever being consulted; any record that bound leaves
+              # unbounded, including a done or failed record it refuses, is
+              # still bounded here.
               printf '%s' "$h" > "$sf"
               rm -f "$ssf"
               clear_write_tracking "$key"
