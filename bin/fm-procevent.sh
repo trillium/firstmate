@@ -710,12 +710,12 @@ new_extension_registration_token() {
 
 extension_source_request_id() {  # <adapter> <source-id> <next-sequence> <registration-token> <package-digest>
   local digest
-  if command -v shasum >/dev/null 2>&1; then
-    digest=$(printf 'firstmate-process-event-request-v1\n%s\n%s\n%s\n%s\n%s\n' "$@" \
-      | shasum -a 256 | awk '{print $1}') || return 1
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     digest=$(printf 'firstmate-process-event-request-v1\n%s\n%s\n%s\n%s\n%s\n' "$@" \
       | sha256sum | awk '{print $1}') || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    digest=$(printf 'firstmate-process-event-request-v1\n%s\n%s\n%s\n%s\n%s\n' "$@" \
+      | shasum -a 256 | awk '{print $1}') || return 1
   else
     return 1
   fi

@@ -42,11 +42,21 @@ integrity_read() { # outfile gh-args... : bounded best-effort forge read
   fm_run_timed "$left" env GH_PROMPT_DISABLED=1 GH_NO_UPDATE_NOTIFIER=1 gh "$@" > "$out" 2> /dev/null
 }
 
+# fm_contrib_sha256 - hex SHA-256 of stdin, preferring the sha256sum binary
+# over the shasum Perl script.
+fm_contrib_sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | awk '{print $1}'
+  else
+    shasum -a 256 | awk '{print $1}'
+  fi
+}
+
 contribution_integrity_check() { # canonical-pr-url
   local url=$1 key dir file prior number base_repo head_repo default_branch head_ref head
   local part ahead=null workflows=false rules incident key_incident reason title body status=0 left
   jq -e '.state == "open" and (.commits | type == "number") and (.head.sha | type == "string")' "$TMP/core.json" >/dev/null 2>&1 || return 0
-  key=$(printf '%s' "$url" | shasum -a 256 | awk '{print $1}')
+  key=$(printf '%s' "$url" | fm_contrib_sha256)
   dir="$STATE/contribution-integrity"
   file="$dir/$key.json"
   prior='{}'
@@ -92,7 +102,7 @@ contribution_integrity_check() { # canonical-pr-url
     local good_head
     good_head=$(jq -r '.good.head // "none"' <<< "$prior")
     reason="check: contributions integrity $url rules=$rules bad=$head last-good=$good_head"
-    key_incident=$(printf '%s\n%s\n' "$url" "$head" | shasum -a 256 | awk '{print $1}')
+    key_incident=$(printf '%s\n%s\n' "$url" "$head" | fm_contrib_sha256)
     fm_lock_acquire_wait "$FM_WAKE_QUEUE_LOCK" || return 0
     if ! fm_wake_queued_keys_locked check | grep -Fx "contribution-integrity-$key_incident" >/dev/null; then
       fm_wake_append_locked check "contribution-integrity-$key_incident" "$reason" || status=1
@@ -122,7 +132,7 @@ contribution_integrity_check() { # canonical-pr-url
 
 contribution_integrity_accept() { # canonical-pr-url head-sha ; caller holds the contributions lock
   local url=$1 head=$2 file prior staged
-  file="$STATE/contribution-integrity/$(printf '%s' "$url" | shasum -a 256 | awk '{print $1}').json"
+  file="$STATE/contribution-integrity/$(printf '%s' "$url" | fm_contrib_sha256).json"
   [ -f "$file" ] && [ ! -L "$file" ] || { printf 'fm-contributions: no integrity record for %s; let a poll observe it first\n' "$url" >&2; return 1; }
   prior=$(jq -c . "$file" 2> /dev/null) || { printf 'fm-contributions: unreadable integrity record for %s\n' "$url" >&2; return 1; }
   if ! jq -e --arg head "$head" '.last_head == $head' <<< "$prior" > /dev/null; then

@@ -157,7 +157,7 @@ for meta in "$STATE"/*.meta; do
   id=$(basename "$meta" .meta)
   verdict=$(fm_run_timed 5 env FM_HOME="$FM_HOME" \
     FM_CREW_STATE_META_OVERRIDE="$meta" \
-    "$SCRIPT_DIR/fm-crew-state.sh" "$id" 2>/dev/null | head -1)
+    bash "$SCRIPT_DIR/fm-crew-state.sh" "$id" 2>/dev/null | head -1)
   [ -n "$verdict" ] || verdict="state: unknown"
   verdict=$(printf '%s' "$verdict" | cut -c1-200)
   printf '  %s [%s] %s on %s\n' "$id" "$verdict" \

@@ -23,10 +23,10 @@
 # markers are outside this cleanup. Leaving obsolete files in place is safe.
 window_key() {  # <window>
   local digest
-  if command -v shasum >/dev/null 2>&1; then
-    digest=$(printf '%s' "$1" | shasum -a 256)
-  else
+  if command -v sha256sum >/dev/null 2>&1; then
     digest=$(printf '%s' "$1" | sha256sum)
+  else
+    digest=$(printf '%s' "$1" | shasum -a 256)
   fi
   printf 'v3.%s' "${digest%% *}"
 }

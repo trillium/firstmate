@@ -199,10 +199,10 @@ cmd_nudged() {
 
 delivery_id() {
   local seed=$1 digest
-  if command -v shasum >/dev/null 2>&1; then
-    digest=$(printf '%s' "$seed" | shasum -a 256 | awk '{print $1}') || return 1
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     digest=$(printf '%s' "$seed" | sha256sum | awk '{print $1}') || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    digest=$(printf '%s' "$seed" | shasum -a 256 | awk '{print $1}') || return 1
   elif command -v openssl >/dev/null 2>&1; then
     digest=$(printf '%s' "$seed" | openssl dgst -sha256 2>/dev/null | awk '{print $NF}') || return 1
   else
@@ -224,10 +224,10 @@ EOF
 
 request_target_key() {
   local digest
-  if command -v shasum >/dev/null 2>&1; then
-    digest=$(printf '%s\n' "$1" | shasum -a 256 | awk '{print $1}') || return 1
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     digest=$(printf '%s\n' "$1" | sha256sum | awk '{print $1}') || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    digest=$(printf '%s\n' "$1" | shasum -a 256 | awk '{print $1}') || return 1
   elif command -v openssl >/dev/null 2>&1; then
     digest=$(printf '%s\n' "$1" | openssl dgst -sha256 2>/dev/null | awk '{print $NF}') || return 1
   else

@@ -607,7 +607,7 @@ publish_pending() { # task canonical-url record-file
   [ "$count" -gt 0 ] || return 0
   while IFS=$'\t' read -r token type source age author; do
     [ -n "$token" ] || continue
-    key=$(printf '%s\n%s\n' "$url" "$token" | shasum -a 256 | awk '{print $1}')
+    key=$(printf '%s\n%s\n' "$url" "$token" | fm_contrib_sha256)
     emitted=0
     status=0
     reason="check: contributions $task $key"
