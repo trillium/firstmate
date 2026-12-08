@@ -29,7 +29,10 @@
 #                          external-wait pause or verified captain-held transfer is
 #                          absorbed instead with its own long re-surface cadence,
 #                          never as a wedge, and that recheck reason names which
-#                          human the wait is on. Only when neither absorb class
+#                          human the wait is on. A REPEAT sighting of a terminal
+#                          status already presented whole and unchanged since is
+#                          absorbed on the same cadence (terminal_repeat_stale_bound);
+#                          its first sight always alarms. Only when neither absorb class
 #                          applies does the log's latest recognized status event decide:
 #                          terminal (captain-relevant) or non-terminal (no verb),
 #                          both surfaced at once, except that, in a home with
@@ -3415,6 +3418,50 @@ captain_call_stale_bound() {  # <window-key> <task>
   stale_wait_throttled "$key" "$STALE_WAIT_DECLARATION"
 }
 
+# Bound a due terminal stale alarm whose captain-relevant status was ALREADY
+# presented to firstmate and has not changed since: a repeat sighting of a
+# surfaced, unchanged done/decision/blocker says nothing the first alarm did
+# not. The proof is the heartbeat-surfaced marker covering the whole status
+# log: the signal path, the stale path and the heartbeat each commit it only
+# after presenting that log, and any later append moves the log's end past it.
+# The declaration carries the status-log signature, so one appended line - a
+# new decision, a resolution, a fresh failure - starts its own window and
+# alarms on first sight exactly as before. Only the repeat is bounded, to the
+# same PAUSE_RESURFACE_SECS cadence as a declared wait, after which the stale
+# alarms once more. An unsurfaced status (no marker, a marker short of the
+# log's end, or a marker from an earlier incarnation of the log) is never
+# absorbed here, so the declaration the first alarm records only ever bounds a
+# sighting that follows a completed presentation. Sets STALE_WAIT_DECLARATION
+# exactly as captain_call_stale_bound does; returns 0 to absorb this sighting,
+# 1 to alarm.
+terminal_repeat_stale_bound() {  # <window-key> <task>
+  local key=$1 task=$2 statusf size offset
+  STALE_WAIT_DECLARATION=
+  [ -n "$task" ] || return 1
+  statusf="$STATE/$task.status"
+  size=$(_fm_status_file_size "$statusf" 2>/dev/null) || return 1
+  size=${size//[[:space:]]/}
+  case "$size" in ''|*[!0-9]*|0) return 1 ;; esac
+  STALE_WAIT_DECLARATION="terminal-surfaced:$(fm_wake_signal_sig "$statusf" || true)"
+  offset=$(hb_surfaced_offset "$task")
+  [ "$offset" = "$size" ] || return 1
+  stale_wait_throttled "$key" "$STALE_WAIT_DECLARATION"
+}
+
+# Whether this home's opt-in finished-and-parked bound alone judges <task>'s
+# terminal record: with config/finished-parked-stale-bound present, a `done:` or
+# `failed:` record is either parked (that bound absorbs it) or still owes work
+# (a failed run, a parked gate, a refused report, a turn after the record), and
+# that verdict must not be overridden by the Phase 0 repeat bound. A
+# needs-decision or blocked repeat stays Phase 0's to bound.
+finished_parked_owns_record() {  # <task>
+  local verb
+  [ -n "$1" ] && [ -e "$CONFIG/finished-parked-stale-bound" ] || return 1
+  status_line_verb "$(last_status_line "$STATE/$1.status")" verb
+  case "$verb" in done|failed) return 0 ;; esac
+  return 1
+}
+
 # Record a stale verdict in the decision log (bin/fm-wake-decision-lib.sh owns
 # the row). <hold> is open|none|unread as the deciding branch learned it, and
 # <seq> is the queued row of a surfaced wake. Never changes the verdict.
@@ -5334,6 +5381,23 @@ EOF
               clear_write_tracking "$key"
               triage_log "absorbed stale (finished and parked: $FINISHED_PARKED_VERDICT, first sight of this record already surfaced): $w"
               stale_decision_log "$w" "$task" absorb finished-parked none
+            elif [ -z "$STALE_WAIT_DECLARATION" ] && ! finished_parked_owns_record "$task" &&
+              terminal_repeat_stale_bound "$key" "$task"; then
+              # No captain call or finished-parked bound covers this line, but it
+              # was already presented whole and is unchanged: a repeat sighting
+              # of the same surfaced done/decision/blocker is absorbed for one
+              # re-surface window (Phase 0 of docs/laya-stale-wake-triage.md). The
+              # first sight of any status-log state still alarms below, and the
+              # alarm branch records this declaration so only its repeats are
+              # bounded. It runs after the opt-in finished-parked bound because
+              # it always sets a declaration, which would otherwise keep that
+              # bound from ever being consulted, and it leaves a done or failed
+              # record to that bound alone in a home that opted into it.
+              printf '%s' "$h" > "$sf"
+              rm -f "$ssf"
+              clear_write_tracking "$key"
+              triage_log "absorbed stale (repeat of an already-surfaced unchanged terminal status): $w"
+              stale_decision_log "$w" "$task" absorb terminal-repeat none
             else
               if [ -n "$CAPTAIN_CALL_IDENTITY" ]; then stale_hold=open; else stale_hold=none; fi
               stale_reason=$(stale_reason_naming_dialog "stale: $w" "$dialog")

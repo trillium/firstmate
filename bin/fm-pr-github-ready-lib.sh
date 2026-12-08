@@ -5,7 +5,8 @@
 # bin/fm-pr-ready-check.sh reads it without merging, so the two never disagree.
 #
 # The check-level judgments it builds on (github_checks_not_green,
-# github_read_required_contexts, github_required_checks_missing) live in
+# github_read_required_contexts, github_required_checks_missing,
+# github_urlencode_path_segment, github_branch_rules_unavailable_on_plan) live in
 # bin/fm-pr-lib.sh, which every sourcing script must source first, so an
 # upstream fix there reaches both callers without a second copy here.
 #
@@ -252,36 +253,4 @@ github_report_cancelled_checks() {
 $(github_cancelled_checks "$json")
 EOC
   [ -z "$listed" ] || printf 'error: a cancelled check is never merged over; rerun the cancelled jobs and retry once they pass\n' >&2
-}
-
-github_urlencode_path_segment() {
-  local LC_ALL=C input=$1 encoded='' char octet hex
-  while [ -n "$input" ]; do
-    char=${input%"${input#?}"}
-    input=${input#?}
-    case "$char" in
-      [-._~a-zA-Z0-9]) encoded=$encoded$char ;;
-      *)
-        printf -v octet '%d' "'$char"
-        [ "$octet" -ge 0 ] || octet=$((octet + 256))
-        printf -v hex '%02X' "$octet"
-        encoded=$encoded%$hex
-        ;;
-    esac
-  done
-  printf '%s' "$encoded"
-}
-
-# Whether a failed branch-rules read (the gh stderr given) is GitHub's
-# plan-gated 403 ("Upgrade to GitHub Pro or make this repository public"),
-# which means the repository's plan cannot expose branch rules at all, on
-# GitHub or GitHub Enterprise Server - not that this script failed to read
-# them, and not that the token lacks a permission. Such a repository has no
-# active ruleset rule of any kind. Any other failure (auth, rate limit,
-# network, a 404, an unrelated 403) is not this and stays unreadable.
-github_branch_rules_unavailable_on_plan() {
-  case "$1" in
-    *"Upgrade to GitHub Pro or make this repository public"*) return 0 ;;
-  esac
-  return 1
 }

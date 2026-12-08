@@ -2520,20 +2520,23 @@ test_finished_parked_is_off_without_the_switch() {
   local harness redraw
   redraw="$TMP_ROOT/finished-parked-off-redraw.txt"
   printf 'finished, sitting at the prompt (redrawn)' > "$redraw"
-  # Without config/finished-parked-stale-bound the redraw of a finished, idle
-  # lane alarms again on every harness, exactly as before the bound existed;
-  # the identical case with the switch present is absorbed (the test above).
+  # Without config/finished-parked-stale-bound the finished-and-parked bound is
+  # never consulted on any harness. The redraw of this already-surfaced,
+  # unchanged done line is then bounded exactly as before that bound existed in
+  # this fork: by the default Phase 0 repeat bound (terminal_repeat_stale_bound,
+  # docs/laya-stale-wake-triage.md), never by a parked absorb.
   for harness in pi claude grok ''; do
     if FINISHED_PARKED_SWITCH=off finished_parked_redraw_alarms "finished-parked-off-${harness:-none}" 'done: ready in branch fm/parked' \
       'state: done · source: status-log · ready report accepted' "$redraw" "$harness"; then
-      :
-    else
-      fail "finished-parked off ($harness): the redraw was absorbed without the switch"
+      fail "finished-parked off ($harness): the Phase 0 repeat bound did not absorb the redraw of an already-surfaced done line"
     fi
     ! grep -F "absorbed stale (finished and parked" "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" >/dev/null 2>&1 \
       || fail "finished-parked off ($harness): the triage log recorded a parked absorb without the switch"
+    grep -F "absorbed stale (repeat of an already-surfaced unchanged terminal status)" \
+      "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" >/dev/null 2>&1 \
+      || fail "finished-parked off ($harness): the redraw was not absorbed as a Phase 0 repeat: $(cat "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" 2>/dev/null)"
   done
-  pass "finished-parked: without config/finished-parked-stale-bound a redraw alarms as before"
+  pass "finished-parked: without config/finished-parked-stale-bound the parked bound is never used and Phase 0 bounds the repeat"
 }
 
 test_finished_parked_wedges_still_alarm() {
@@ -2586,11 +2589,18 @@ test_finished_parked_refusals_name_their_signal() {
   local redraw picker
   redraw="$TMP_ROOT/finished-parked-refusal-redraw.txt"
   printf 'finished, sitting at the prompt (redrawn)' > "$redraw"
-  # A decision the worker is waiting on is not a terminal verdict.
-  finished_parked_redraw_alarms refuse-needs-decision 'needs-decision: pick option A or B' \
-    'state: done · source: run-step · checks green: PR ready for review' "$redraw" claude \
-    || fail "a lane whose last record is an open decision stopped alarming on a redraw"
+  # A decision the worker is waiting on is not a terminal verdict, so the
+  # parked exemption refuses it. Its unchanged, already-surfaced repeat is then
+  # bounded by this fork's default Phase 0 repeat bound instead
+  # (docs/laya-stale-wake-triage.md), never by a parked absorb.
+  if finished_parked_redraw_alarms refuse-needs-decision 'needs-decision: pick option A or B' \
+    'state: done · source: run-step · checks green: PR ready for review' "$redraw" claude; then
+    fail "the Phase 0 repeat bound did not absorb the redraw of an already-surfaced open decision"
+  fi
   finished_parked_refusal_logged "$FINISHED_PARKED_CASE_STATE" 'terminal record: last record is needs-decision'
+  grep -F "absorbed stale (repeat of an already-surfaced unchanged terminal status)" \
+    "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" >/dev/null \
+    || fail "an open decision's redraw was not absorbed as a Phase 0 repeat: $(cat "$FINISHED_PARKED_CASE_STATE/.watch-triage.log" 2>/dev/null)"
   # A lane kind whose done line does not close its decisions still holds the
   # blocker it reported before that line.
   FINISHED_PARKED_KIND=custom finished_parked_redraw_alarms refuse-open-blocker \
@@ -2619,7 +2629,7 @@ test_finished_parked_refusals_name_their_signal() {
     'state: done · source: status-log · ready in branch fm/parked' "$redraw" '' \
     || fail "a done lane with no recognised idle verdict stopped alarming on a redraw"
   finished_parked_refusal_logged "$FINISHED_PARKED_CASE_STATE" 'idle pane: busy-state verdict is unknown missing'
-  pass "finished-and-parked exemption is refused, with the refusing signal logged, for open decisions, blockers, background work, and unrecognised verdicts"
+  pass "finished-and-parked exemption is refused, with the refusing signal logged, for open decisions (then bounded by Phase 0), blockers, background work, and unrecognised verdicts"
 }
 
 # --- stale pane, STALE terminal status overridden by an active run: absorbed ---
