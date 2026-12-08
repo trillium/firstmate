@@ -117,7 +117,7 @@ trap release_remote_locks EXIT
 trap 'exit 1' HUP INT TERM
 
 sha256_file() {
-  if command -v shasum >/dev/null 2>&1; then shasum -a 256 "$1" | awk '{print $1}'; else sha256sum "$1" | awk '{print $1}'; fi
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | awk '{print $1}'; else shasum -a 256 "$1" | awk '{print $1}'; fi
 }
 
 RESUME_PENDING=0
@@ -358,10 +358,10 @@ warn_stale_public_commitments() { # <secondmate-id> <moved-key>...
 # endpoint is reported rather than pretending the task was started.
 receiver_wake_batch_id() { # <item-key>...
   local digest
-  if command -v shasum >/dev/null 2>&1; then
-    digest=$(printf '%s\n' "$@" | LC_ALL=C sort | shasum -a 256 2>/dev/null | awk '{print $1}')
-  else
+  if command -v sha256sum >/dev/null 2>&1; then
     digest=$(printf '%s\n' "$@" | LC_ALL=C sort | sha256sum 2>/dev/null | awk '{print $1}')
+  else
+    digest=$(printf '%s\n' "$@" | LC_ALL=C sort | shasum -a 256 2>/dev/null | awk '{print $1}')
   fi
   printf '%s' "$digest" | grep -Eq '^[a-f0-9]{64}$' || return 1
   printf '%s' "${digest:0:16}"

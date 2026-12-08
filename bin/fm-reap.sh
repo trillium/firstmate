@@ -195,10 +195,10 @@ clean_text() {
 }
 
 fingerprint() {
-  if command -v shasum >/dev/null 2>&1; then
-    printf '%s' "$1" | shasum -a 256 | awk '{print substr($1, 1, 24)}'
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     printf '%s' "$1" | sha256sum | awk '{print substr($1, 1, 24)}'
+  elif command -v shasum >/dev/null 2>&1; then
+    printf '%s' "$1" | shasum -a 256 | awk '{print substr($1, 1, 24)}'
   else
     printf '%s' "$1" | cksum | awk '{printf "%08x%08x", $1, $2}'
   fi

@@ -66,12 +66,14 @@ path_is_ancestor() { # <ancestor> <path>
 
 sha256_file() { # <path>
   local path=$1 digest extra
-  if [ -x /usr/bin/shasum ]; then
-    read -r digest extra < <(/usr/bin/shasum -a 256 "$path") || return 1
-  elif [ -x /usr/bin/sha256sum ]; then
+  if [ -x /usr/bin/sha256sum ]; then
     read -r digest extra < <(/usr/bin/sha256sum "$path") || return 1
   elif [ -x /bin/sha256sum ]; then
     read -r digest extra < <(/bin/sha256sum "$path") || return 1
+  elif [ -x /sbin/sha256sum ]; then
+    read -r digest extra < <(/sbin/sha256sum "$path") || return 1
+  elif [ -x /usr/bin/shasum ]; then
+    read -r digest extra < <(/usr/bin/shasum -a 256 "$path") || return 1
   else
     return 1
   fi
