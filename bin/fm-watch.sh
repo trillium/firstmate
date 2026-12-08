@@ -3467,7 +3467,8 @@ stale_queued_seq() {  # <window>
 }
 
 # Opt-in: only a home with config/finished-parked-stale-bound (docs/configuration.md)
-# runs this bound; without it every redraw of a finished lane alarms as before.
+# runs this bound; without it a finished lane's redraws get only the Phase 0
+# repeat bound (terminal_repeat_stale_bound).
 # Bound a terminal stale alarm for a lane that is finished and parked, the one
 # shape whose repeated alarm is the success condition rather than a wedge: an
 # idle parked pane still churns its hash on every redraw, and each new hash used
@@ -3485,9 +3486,9 @@ stale_queued_seq() {  # <window>
 #   - no open decision or blocker: the status log's decision fold holds nothing;
 #   - no visible background work: the pane shows no blocking dialog, such as
 #     Claude's background-task exit picker.
-# Each refusal is logged with the signal that refused it, and the stale alarm
-# then fires exactly as it would without this bound. The first sight of each
-# finished record still alarms; only later sightings of the SAME record (bound
+# Each refusal is logged with the signal that refused it, and the sighting then
+# goes to terminal_repeat_stale_bound exactly as it would without this bound.
+# The first sight of each finished record still alarms; only later sightings of the SAME record (bound
 # to the whole status-log signature, so any new append starts over) are
 # absorbed, with no time window. The bound also carries the busy-state record's
 # generation and sequence when the harness writes one, so a turn the worker ran
