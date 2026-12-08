@@ -16,28 +16,11 @@ The staged plan is the captain's design in `idea-gb6f`: the main agent already d
 - The **surfaced marker** is the per-task heartbeat presentation marker `mark_surfaced` commits after a status log is presented to the main agent (`bin/fm-push-transition-lib.sh`, `bin/fm-classify-lib.sh`).
 - The **tier-1 never-absorb list** names the wake classes no automatic stage may drop; it is defined under Phase 4 and is authoritative over every later stage.
 
-## Phase 0: deterministic repeat bound (built)
+## Phase 0: deterministic repeat bound (retired)
 
-`terminal_repeat_stale_bound` in `bin/fm-watch.sh` bounds a terminal stale alarm whose captain-relevant status was already presented whole and is unchanged since.
-It runs only in the terminal stale branch, after the provably-working override and after the open captain-call bound, and only when no captain call already bounds the sighting.
-It is a delay, never a silence: the first sight of any status-log state alarms exactly as before, repeat sightings inside `FM_PAUSE_RESURFACE_SECS` are absorbed, and the next new pane hash after that window alarms once more.
-
-The proof a repeat needs has two parts, both required:
-
-1. The surfaced marker for the task covers the whole status log, which only a completed presentation writes.
-2. The window's re-surface marker holds the `terminal-surfaced:<status-log signature>` declaration that only a stale alarm for that exact status-log state records.
-
-A status presented by the signal path alone, with no stale alarm yet for that state, fails the second test and alarms on its first stale sighting.
-Any status append changes the signature, so a new decision, a resolution, or a fresh failure starts its own window and alarms on first sight.
-A marker short of the log's end, or one from an earlier incarnation of the log, fails the first test and alarms.
-The bound applies to every captain-relevant terminal line the stale path already recognizes, which is `done`, `needs-decision`, `blocked`, and `failed`; the Firstmate spec's "done/decision" names the two common cases and the implementation does not carve a blocker or failure out of the same already-presented-and-unchanged rule, because the proof is identical.
-Absorbed repeats are written to the triage debug log as `absorbed stale (repeat of an already-surfaced unchanged terminal status)`.
-
-Phase 0 is not configurable; it is the standing behavior of the stale path.
-The captain-call bound keeps precedence, because its declaration carries the call's lifecycle identity and must keep alarming a re-held task.
-
-Verification: `tests/fm-watch-triage.test.sh`, `test_surfaced_terminal_status_repeat_absorbed_then_resurfaced`, exercises the first sight, the absorbed churn, the elapsed-window re-alarm, and the alarm after an append, for a delivery, a blocker, and an open decision.
-`test_stale_churn_without_a_captain_call_still_alarms` keeps the non-terminal worker-line case alarming on every new hash.
+The fork's own Phase 0 repeat bound (`terminal_repeat_stale_bound`) was retired in favour of upstream's equivalent, the opt-in finished-and-parked stale alarm bound behind `config/finished-parked-stale-bound` (`docs/configuration.md` owns it).
+With that flag present, later stale sightings of a finished and parked lane are absorbed and logged with the `finished-parked` rule; the first sighting still alarms.
+Without the flag, a terminal stale alarm surfaces on every new pane hash, as it did before Phase 0.
 
 ## Phase 1: decision log and labels (built)
 
@@ -51,7 +34,7 @@ Every stale verdict the watcher reaches writes one `decision` row naming the rul
 | --- | --- |
 | `provably-working` | terminal stale absorbed because the crew is provably working |
 | `captain-call-bound` | terminal stale absorbed under an open captain call |
-| `terminal-repeat` | terminal stale absorbed by Phase 0 |
+| `finished-parked` | terminal stale absorbed by the opt-in finished-and-parked bound |
 | `terminal-surface` | terminal stale surfaced |
 | `nonterminal-declared-wait` | non-terminal stale under a declared `paused:` wait |
 | `nonterminal-captain-held` | non-terminal stale under a declared captain-held transfer |

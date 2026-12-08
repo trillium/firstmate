@@ -1,7 +1,7 @@
 ---
 name: quota-array-dispatch
 description: >-
-  Load when a crew-dispatch rule or default resolves to more than one profile candidate, or a Claude ship or scout is dispatched from a home that declares config/claude-accounts.
+  Load when a crew-dispatch rule or default resolves to more than one profile candidate, or a Claude or Codex ship or scout is dispatched from a home that declares config/claude-accounts or config/codex-accounts.
 user-invocable: false
 metadata:
   internal: true
@@ -42,20 +42,22 @@ Firstmate can optionally arm `bin/fm-procevent-quota.sh` for a recurring mid-tas
 The opt-in [typed resolver](../../../docs/configuration.md#typed-dispatch-resolution-env-fm_dispatch_provider-fm_dispatch_model) has its own documented gates.
 It never removes this skill's authority, and its `ambiguous`, `escalate`, and `error` outcomes return here.
 
-## Claude account list
+## Declared account lists
 
-When the home declares `config/claude-accounts`, measure the declared entries with `bin/fm-claude-account-quota.sh [--model <model>]` instead of the default TOON's single `claude` row, which reads only the ambient account; its header owns the per-account read and output.
+When the home declares `config/claude-accounts` or `config/codex-accounts`, measure the declared entries with `bin/fm-claude-account-quota.sh [--model <model>]` or `bin/fm-codex-account-quota.sh [--model <model>]` instead of the default TOON's single `claude` or `codex` row, which reads only the ambient account; each script's header owns the per-account read and output, with `bin/fm-account-quota-lib.sh` owning the Codex read.
 It prints data only, never a choice: each account's applicable scopes and any uncertainty it could not measure.
-Apply the three gates below to each account's rows, taking a projected runway's time from the row's own `usableRunwaySeconds`, so a `claude` candidate is evaluated across all declared accounts rather than the ambient account alone.
+Apply the three gates below to each account's rows, taking a projected runway's time from the row's own `usableRunwaySeconds`, so a `claude` or `codex` candidate is evaluated across all declared accounts rather than the ambient account alone.
 Account for every declared account in the rationale, including unmeasured ones.
-You may pass an explicit `--account <entry>` when a specific declared account is required, or omit `--account` (including on a typed-resolver `clear` profile for Claude without an explicit `account`) so `bin/fm-spawn.sh` automatically selects the declared account with the most usable headroom above `config/claude-account-low-threshold` (default `20%`) and falls back to `config/claude-account` (or the first declared entry) with a warning when all are low.
-The account is chosen once, at spawn: a plain relaunch keeps the recorded one, and only an explicit `--account` relaunch moves a task ([`docs/configuration.md`](../../../docs/configuration.md#several-claude-accounts-configclaude-accounts) owns the contract).
+You may pass an explicit `--account <entry>` when a specific declared Claude account is required, or omit `--account` (including on a typed-resolver `clear` profile for Claude without an explicit `account`) so `bin/fm-spawn.sh` automatically selects the declared account with the most usable headroom above `config/claude-account-low-threshold` (default `20%`) and falls back to `config/claude-account` (or the first declared entry) with a warning when all are low.
+Under `config/codex-accounts`, each Codex candidate is one candidate per declared account: rank the eligible ones by their limiting scope's `spendPriority` exactly as for profiles, and pass the chosen entry as `--account <entry>`; a typed-resolver `clear` profile for Codex still needs this step's `--account`.
+A genuine Codex tie or no rankable Codex account is the same terminal case as below: decide in the open from the rows or ask the captain, never by file order.
+The account is chosen once, at spawn for Claude and at intake for Codex: a plain relaunch keeps the recorded one, and only an explicit `--account` relaunch moves a task ([`docs/configuration.md`](../../../docs/configuration.md#several-claude-accounts-configclaude-accounts) owns the contract and its [Codex specifics](../../../docs/configuration.md#several-codex-accounts-configcodex-accounts)).
 
 ## Read the default TOON
 
 When the home declares the [shared-quota opt-out](#shared-quota-opt-out), skip this section's quota reading and every quota-derived check built on it (quota rows, floors, runway, and `spendPriority`); catalog eligibility and reasoning-class fit still apply.
 Start each intake by running `quota-axi` once with no `--json`, and reuse that TOON for every candidate.
-When `config/claude-accounts` exists in this home, also run `bin/fm-claude-account-quota.sh` once (passing `--model <model>` when model-scoped windows matter) as described in [Claude account list](#claude-account-list) above.
+When `config/claude-accounts` or `config/codex-accounts` exists in this home, also run that runner's `bin/fm-claude-account-quota.sh` or `bin/fm-codex-account-quota.sh` once (passing `--model <model>` when model-scoped windows matter) as described in [Declared account lists](#declared-account-lists) above.
 Post-consolidation quota-axi (the floor owned by `bin/fm-quota-axi-lib.sh`) puts `spendPriority` in the default `quota[]` block beside `effectivePercentRemaining`, `runway`, `confidence`, `limitedBy`, and `resetsAt`.
 Sparse `exhaustion[]` carries finite-runway seconds only for `projected_exhaustion` and `exhausted_now`.
 Sparse `attention[]` names auth, stale, and unmeasurable facts.

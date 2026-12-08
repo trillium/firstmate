@@ -423,8 +423,18 @@ for SECTION in 'WAKE QUEUE' 'SUPERVISION OPERATING INSTRUCTIONS' 'FLEET STATE' '
 done
 pass "a wedged backlog backend still leaves a complete digest: wake queue, supervision instructions, fleet state, and context all print"
 
-grep -q '^BACKLOG_RECONCILE: wedged-task: ' "$DIGEST" \
-  || fail "the wedged item must be reported by name as a partial reconcile: $(cat "$DIGEST")"
+# The per-record backlog row heal runs in the deferred network pass, so the
+# partial reconcile is reported by that pass rather than by the digest itself.
+NETWORK_REPORT="$E2E/network-report.out"
+NETWORK_START=$(date +%s)
+env -u CLAUDECODE -u PI_CODING_AGENT -u FM_PI_HARNESS -u GROK_AGENT \
+  FM_HOME="$E2E_HOME" FM_ROOT_OVERRIDE="$E2E_ROOT" PATH="$E2E_FAKEBIN:$BASE_PATH" \
+  FM_BACKLOG_ROW_TIMEOUT_SECS="$BOUND_SECS" FM_BOOTSTRAP_NETWORK=only \
+  "$ROOT/bin/fm-bootstrap.sh" > "$NETWORK_REPORT" 2>&1 || true
+[ "$(elapsed_since "$NETWORK_START")" -lt "$BOUND_CEILING" ] \
+  || fail "the deferred network pass took too long against a wedged backlog backend"
+grep -q '^BACKLOG_RECONCILE: wedged-task: ' "$DIGEST" "$NETWORK_REPORT" \
+  || fail "the wedged item must be reported by name as a partial reconcile: $(cat "$DIGEST" "$NETWORK_REPORT")"
 pass "an unreachable backlog backend degrades to a loud partial reconcile naming the item it could not read"
 
 echo "# fm-backlog-read-bound.test.sh: all assertions passed"

@@ -179,8 +179,12 @@ github_read_required_contexts() {
 
 github_required_checks_missing() {
   local json=$1 required=$2 producers=$3
-  printf '%s' "$json" | jq -r --argjson required "$required" --argjson producers "$producers" '
-    if (.statusCheckRollup | type) != "array" then error("no check rollup") else . end
+  # Read from stdin, never argv: a large check set outgrows Linux's 128 KB
+  # limit on one command-line argument.
+  printf '%s\n%s\n%s\n' "$json" "$required" "$producers" | jq -nr '
+    input as $pr | input as $required | input as $producers
+    | $pr
+    | if (.statusCheckRollup | type) != "array" then error("no check rollup") else . end
     | .statusCheckRollup as $reported
     | $required
     | map(. as $requirement
