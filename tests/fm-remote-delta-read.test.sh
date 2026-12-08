@@ -92,7 +92,8 @@ printf 'counted change\n' >> "$DELTA_HOME/$DELTA_LOG_REL"
 wait "$READER_PID" || fail 'the shimmed growth run did not exit 0'
 assert_contains "$(<"$TMP_ROOT/growth2.out")" 'status=delta' 'the shimmed run lost the delta'
 [ "$(grep -cx perl "$EXEC_LOG" || true)" -ge 1 ] || fail 'growth did not run the bounded capture'
-[ "$(grep -cx shasum "$EXEC_LOG" || true)" -ge 2 ] || fail 'growth did not hash prefix and payload'
+# The reader prefers sha256sum and falls back to shasum; count either hasher.
+[ "$(grep -cxE 'sha256sum|shasum' "$EXEC_LOG" || true)" -ge 2 ] || fail 'growth did not hash prefix and payload'
 pass 'the capture and hashing path runs exactly once a real change lands'
 
 # A shrunk file reports the truncation with the hash of what actually remains.
