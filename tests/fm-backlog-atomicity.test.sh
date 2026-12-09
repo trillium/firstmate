@@ -1482,7 +1482,9 @@ SH
 
 test_kept_hc_lease_after_failed_dispatch() {
   local timing case_dir id out rc launch
-  launch="echo 'worker change' > README.md && git -c user.name=Worker -c user.email=worker@example.invalid commit -qam unpublished-worker"
+  # fm-spawn appends the launch brief to a raw launch command, so the worker
+  # runs under bash -c, where that trailing argument becomes "$1".
+  launch="bash -c 'echo worker change > README.md && git -c user.name=Worker -c user.email=worker@example.invalid commit -qam unpublished-worker' worker"
   for timing in before-launch after-launch; do
     id=hc-abort-$timing
     case_dir=$(make_home "$id" "$id")
