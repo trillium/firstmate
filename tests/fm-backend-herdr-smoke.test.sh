@@ -287,6 +287,8 @@ for _ in $(seq 1 50); do
 done
 [ "$ready" -eq 1 ] || fail "real herdr: the task pane's shell did not come back after the restart"$'\n'"$out"
 
+# The pane shell, not this script, must expand the probe.
+# shellcheck disable=SC2016
 fm_backend_herdr_send_text_line "$TARGET" 'echo captain-on-deck-$((1+1))' \
   || fail "send_text_line failed"
 seen=0
@@ -300,6 +302,7 @@ pass "real herdr: send_text_line runs a command atomically (pane run) and its ou
 
 # --- send_literal + send_key(Enter), the two-step launch-command form -------
 
+# shellcheck disable=SC2016
 fm_backend_herdr_send_literal "$TARGET" 'echo literal-then-key-$((2+2))' \
   || fail "send_literal failed"
 sleep 0.2
