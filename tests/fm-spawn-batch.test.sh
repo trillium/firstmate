@@ -17,18 +17,17 @@ TMP_ROOT=$(fm_test_tmproot fm-spawn-batch)
 export FM_BACKEND=tmux
 
 # Clear ambient firstmate overrides so the behavior test owns its environment.
-# An empty FM_CONFIG_OVERRIDE counts as unset, so with FM_HOME also empty the
-# spawn would read the checkout's own gitignored config/ (for example a
-# crew-dispatch.json on a configured home); point it at an empty directory.
-EMPTY_CONFIG="$TMP_ROOT/empty-config"
-mkdir -p "$EMPTY_CONFIG"
+# The scratch home keeps the repo root's own gitignored config (notably
+# config/crew-dispatch.json) from changing the arg-routing behavior under test.
 run_spawn() {
+  local home="$TMP_ROOT/run-spawn-home"
+  mkdir -p "$home/data" "$home/config"
   FM_ROOT_OVERRIDE='' \
-    FM_HOME='' \
+    FM_HOME="$home" \
     FM_STATE_OVERRIDE='' \
     FM_DATA_OVERRIDE='' \
     FM_PROJECTS_OVERRIDE='' \
-    FM_CONFIG_OVERRIDE="$EMPTY_CONFIG" \
+    FM_CONFIG_OVERRIDE='' \
     FM_SPAWN_NO_GUARD=1 \
     "$SPAWN" "$@" 2>&1
 }

@@ -51,6 +51,11 @@
 #   for a usage error, missing jq, an absent list, or a malformed list.
 #
 # Never prints, logs, caches, or passes on argv the contents of any token file.
+#
+# FM_ACCOUNT_QUOTA_SECONDS bounds each read (default 60); the older
+# FM_CLAUDE_ACCOUNT_QUOTA_SECONDS is honored when FM_ACCOUNT_QUOTA_SECONDS is
+# unset. bin/fm-codex-account-quota.sh is the Codex counterpart, measured
+# through bin/fm-account-quota-lib.sh.
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,7 +68,7 @@ CONFIG="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
 # shellcheck source=bin/fm-quota-axi-lib.sh
 . "$SCRIPT_DIR/fm-quota-axi-lib.sh"
 
-FM_CLAUDE_ACCOUNT_QUOTA_SECONDS=${FM_CLAUDE_ACCOUNT_QUOTA_SECONDS:-60}
+FM_CLAUDE_ACCOUNT_QUOTA_SECONDS=${FM_ACCOUNT_QUOTA_SECONDS:-${FM_CLAUDE_ACCOUNT_QUOTA_SECONDS:-60}}
 CACHE_SECONDS=${FM_CLAUDE_ACCOUNT_QUOTA_CACHE_SECONDS:-300}
 case "$CACHE_SECONDS" in '' | *[!0-9]*) CACHE_SECONDS=300 ;; esac
 CACHE_DIR="${FM_STATE_OVERRIDE:-$FM_HOME/state}"

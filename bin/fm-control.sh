@@ -90,10 +90,10 @@
 #              agent stops. A per-launch Claude account recorded at spawn
 #              (account_request=) keeps governing the relaunch unless it passes
 #              its own --account <value> (same grammar as config/claude-account).
-#              Under a declared config/claude-accounts list, a Claude ship or
-#              scout keeps the account its record names, and only an explicit
-#              --account <entry> moves it to another declared one, checked here
-#              the same way.
+#              Under a declared config/claude-accounts or config/codex-accounts
+#              list, a Claude or Codex ship or scout keeps the account its
+#              record names, and only an explicit --account <entry> moves it to
+#              another declared one, checked here the same way.
 #              A replacement omp secondmate likewise passes its per-secondmate
 #              omp profile pin (bin/fm-omp-profile-lib.sh) before the old agent
 #              stops.
@@ -471,7 +471,11 @@ require_state_verified_backend() {  # <verb>
 # answer. Name it and stop. Do not type Escape or an option: both dismiss
 # or choose.
 refuse_blocking_prompt() {  # <dialog-name>
-  die "task $ID is blocked on a prompt: $1. Refusing to type Enter into it."
+  case "$1" in
+    'Codex hook review picker'|'Codex hook browser')
+      die "task $ID is blocked on a prompt: $1. Refusing further input. Resolve the dialog in Codex, then retry '$VERB'." ;;
+    *) die "task $ID is blocked on a prompt: $1. Refusing to type Enter into it." ;;
+  esac
 }
 
 # Grok's quota modal has no safe Enter path: every choice purchases, upgrades,
@@ -1229,16 +1233,16 @@ resolve_relaunch_profile() {
   # the old agent has been stopped, so a pin that no longer resolves or is
   # signed out must refuse here, while nothing has changed yet.
   # A per-launch account recorded at spawn keeps governing the relaunch unless
-  # this one names its own; it does not transfer to a non-Claude runner. Under a
-  # declared Claude account list, the replacement stays on the account the task
-  # records unless --account explicitly moves it.
+  # this one names its own; it does not transfer to or from a non-Claude runner.
+  # Under a declared Claude or Codex account list, the replacement stays on the
+  # account the task records unless --account explicitly moves it.
   local account_model=$TARGET_MODEL account_mate='' account_request='' account_override_setting=''
   local account_cfg="${FM_CONFIG_OVERRIDE:-$FM_HOME/config}"
   [ "$account_model" != default ] || account_model=
   [ "$KIND" != secondmate ] || account_mate=$ID
   if [ "$ACCOUNT_SET" = 1 ]; then
     account_request=$NEW_ACCOUNT
-  elif [ "$TARGET_HARNESS" = claude ]; then
+  elif [ "$TARGET_HARNESS" = claude ] && [ "$PRIOR_HARNESS" = claude ]; then
     account_request=$(fm_meta_get "$META" account_request)
     case "$(fm_meta_get "$META" account_reason)" in
       'fallback-pinned:'*) account_override_setting='config/claude-account' ;;
