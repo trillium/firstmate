@@ -297,7 +297,18 @@ for _ in $(seq 1 25); do
   case "$out" in *captain-on-deck-2*) seen=1; break ;; esac
   sleep 0.2
 done
-[ "$seen" -eq 1 ] || fail "real herdr: send_text_line did not run and echo the line"$'\n'"$out"
+if [ "$seen" -ne 1 ]; then
+  {
+    echo "diag: pane get $PANE_ID"; herdr pane get "$PANE_ID" --session "$SESSION" 2>&1
+    echo "diag: pane process-info $PANE_ID"; herdr pane process-info "$PANE_ID" --session "$SESSION" 2>&1
+    echo "diag: pane list"; herdr pane list --session "$SESSION" 2>&1
+    echo "diag: pane run direct"; herdr pane run "$PANE_ID" "echo diag-direct-six" --session "$SESSION" 2>&1
+    sleep 1
+    echo "diag: pane read visible"; herdr pane read "$PANE_ID" --source visible --session "$SESSION" 2>&1
+    echo "diag: process tree"; ps -eo pid,ppid,stat,tty,etime,args --forest 2>&1 | tail -40
+  } >&2
+  fail "real herdr: send_text_line did not run and echo the line"$'\n'"$out"
+fi
 pass "real herdr: send_text_line runs a command atomically (pane run) and its output is capturable"
 
 # --- send_literal + send_key(Enter), the two-step launch-command form -------
