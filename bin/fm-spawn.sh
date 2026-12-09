@@ -6193,13 +6193,15 @@ spawn_enter_recorded_worktree() {
 # starts. Zellij and cmux implement this read with a shell probe, so keeping it
 # before launch prevents the probe from becoming input to a live worker.
 spawn_assert_agent_worktree() {
-  local expected seen i last_poll=19 agent_status
+  local expected seen i last_poll=19 agent_status resent=0 started=$SECONDS
   [ "$KIND" = secondmate ] && return 0
   case "$BACKEND" in orca|t3code) return 0 ;; esac
   expected=$(real_path_or_raw "$WT")
   # The out-of-pane Herdr lease no longer waits for the new shell to process
   # treehouse get. Allow its former minute of startup tolerance here, and
   # repeat the idempotent cd once in case input arrived before shell readiness.
+  # Each live Herdr read costs about as much as the sleep, so the resend is due
+  # after 20 reads or 10 seconds, whichever comes first.
   [ "$BACKEND" != herdr ] || last_poll=120
   for i in $(seq 0 "$last_poll"); do
     [ "$i" -eq 0 ] || sleep 0.5
@@ -6207,7 +6209,9 @@ spawn_assert_agent_worktree() {
     if [ -n "$seen" ] && [ "$(real_path_or_raw "$seen")" = "$expected" ]; then
       return 0
     fi
-    if [ "$BACKEND" = herdr ] && [ "$i" -eq 20 ]; then
+    if [ "$BACKEND" = herdr ] && [ "$resent" -eq 0 ] \
+      && { [ "$i" -ge 20 ] || [ $((SECONDS - started)) -ge 10 ]; }; then
+      resent=1
       spawn_enter_recorded_worktree
     fi
   done
