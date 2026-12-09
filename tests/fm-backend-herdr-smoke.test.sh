@@ -287,12 +287,12 @@ for _ in $(seq 1 50); do
 done
 [ "$ready" -eq 1 ] || fail "real herdr: the task pane's shell did not come back after the restart"$'\n'"$out"
 
-fm_backend_herdr_send_text_line "$TARGET" "echo captain-on-deck-line" \
+fm_backend_herdr_send_text_line "$TARGET" 'echo captain-on-deck-$((1+1))' \
   || fail "send_text_line failed"
 seen=0
 for _ in $(seq 1 25); do
   out=$(fm_backend_herdr_capture "$TARGET" 20) || fail "capture failed after send_text_line"
-  case "$out" in *captain-on-deck-line*) seen=1; break ;; esac
+  case "$out" in *captain-on-deck-2*) seen=1; break ;; esac
   sleep 0.2
 done
 [ "$seen" -eq 1 ] || fail "real herdr: send_text_line did not run and echo the line"$'\n'"$out"
@@ -300,27 +300,29 @@ pass "real herdr: send_text_line runs a command atomically (pane run) and its ou
 
 # --- send_literal + send_key(Enter), the two-step launch-command form -------
 
-fm_backend_herdr_send_literal "$TARGET" 'echo literal-then-key-captain' \
+fm_backend_herdr_send_literal "$TARGET" 'echo literal-then-key-$((2+2))' \
   || fail "send_literal failed"
 sleep 0.2
 fm_backend_herdr_send_key "$TARGET" Enter || fail "send_key Enter failed"
-sleep 0.5
-out=$(fm_backend_herdr_capture "$TARGET" 20) || fail "capture failed after send_literal+send_key"
-case "$out" in
-  *literal-then-key-captain*) : ;;
-  *) fail "real herdr: send_literal + send_key(Enter) did not submit and echo the line"$'\n'"$out" ;;
-esac
+seen=0
+for _ in $(seq 1 25); do
+  out=$(fm_backend_herdr_capture "$TARGET" 20) || fail "capture failed after send_literal+send_key"
+  case "$out" in *literal-then-key-4*) seen=1; break ;; esac
+  sleep 0.2
+done
+[ "$seen" -eq 1 ] || fail "real herdr: send_literal + send_key(Enter) did not submit and echo the line"$'\n'"$out"
 pass "real herdr: send_literal + send_key Enter submit as two separate steps (verified: send-text does NOT auto-submit)"
 
 # --- current_path -------------------------------------------------------------
 
 fm_backend_herdr_send_text_line "$TARGET" "cd /tmp"
-sleep 0.3
-p=$(fm_backend_herdr_current_path "$TARGET") || fail "current_path failed"
-case "$p" in
-  */tmp) : ;;
-  *) fail "real herdr: current_path did not report the pane's cwd after cd /tmp, got '$p'" ;;
-esac
+seen=0
+for _ in $(seq 1 25); do
+  p=$(fm_backend_herdr_current_path "$TARGET") || fail "current_path failed"
+  case "$p" in */tmp) seen=1; break ;; esac
+  sleep 0.2
+done
+[ "$seen" -eq 1 ] || fail "real herdr: current_path did not report the pane's cwd after cd /tmp, got '$p'"
 pass "real herdr: current_path reads the pane's live cwd"
 
 # --- busy_state on a real claude harness (verified in herdr-verification-p2.md) ---
