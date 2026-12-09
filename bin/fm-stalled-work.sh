@@ -139,7 +139,7 @@ unavailable() {  # <source> <reason>
 
 # --- main backlog -----------------------------------------------------------
 BACKLOG='[]'
-if raw=$(FM_HOME="$FM_HOME" fm_run_timed 90 "$SCRIPT_DIR/fm-fleet-snapshot.sh" --contribution-input 2>/dev/null) \
+if raw=$(FM_HOME="$FM_HOME" fm_run_timed 90 bash "$SCRIPT_DIR/fm-fleet-snapshot.sh" --contribution-input 2>/dev/null) \
   && printf '%s' "$raw" | jq -e '.backlog.records | type == "array"' >/dev/null 2>&1; then
   BACKLOG=$(printf '%s' "$raw" | jq -c '.backlog.records')
 else
@@ -199,7 +199,7 @@ if [ -f "$REG" ]; then
       [ "$SECONDMATE_REGISTRY_REMOTE" = 1 ] || continue
       case "$SECONDMATE_REGISTRY_ID" in *[!A-Za-z0-9._-]*) continue ;; esac
       (
-        FM_HOME="$FM_HOME" fm_run_timed 8 "$SCRIPT_DIR/fm-on.sh" "$SECONDMATE_REGISTRY_ID" \
+        FM_HOME="$FM_HOME" fm_run_timed 8 bash "$SCRIPT_DIR/fm-on.sh" "$SECONDMATE_REGISTRY_ID" \
           fm-remote-file.sh get state/home-summary.json "$SUMMARY_MAX_BYTES" 2>/dev/null \
           | LC_ALL=C head -c "$((SUMMARY_MAX_BYTES + 1))" > "$FETCH_DIR/$SECONDMATE_REGISTRY_ID.json"
       ) &
@@ -418,7 +418,7 @@ if [ "$RESUME" -eq 1 ]; then
         elif [ "$bstate" = in_flight ]; then
           RESUME_LINES+="resume $id: a route has runway; relaunch the stopped worker: bin/fm-control.sh $id relaunch"$'\n'
         else
-          posture=$("$SCRIPT_DIR/fm-project-mode.sh" "$repo" 2>/dev/null) || posture='no-mistakes off'
+          posture=$(bash "$SCRIPT_DIR/fm-project-mode.sh" "$repo" 2>/dev/null) || posture='no-mistakes off'
           mode=${posture%% *} yolo=${posture##* }
           RESUME_LINES+="resume $id: a route has runway; dispatch with the registered posture (confirm at intake):"$'\n'
           RESUME_LINES+="  bin/fm-dispatch-resolve.sh data/$id/brief.md --project $repo"$'\n'

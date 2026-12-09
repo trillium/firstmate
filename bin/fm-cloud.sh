@@ -118,8 +118,8 @@ rec_path() {  # <run-id>
 }
 
 sha256_of() {
-  if command -v shasum >/dev/null 2>&1; then shasum -a 256 | cut -d' ' -f1
-  else sha256sum | cut -d' ' -f1; fi
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum | cut -d' ' -f1
+  else shasum -a 256 | cut -d' ' -f1; fi
 }
 
 # Libraries for the task-bound commands; plain launch and status need none.

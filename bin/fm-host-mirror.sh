@@ -176,10 +176,10 @@ append_entry() {  # <captain|main> <text> [<id>]
   # rather than using a lossy presentation as reply identity.
   digest=$(
     set -o pipefail
-    if command -v shasum >/dev/null 2>&1; then
-      printf '%s' "$text" | shasum -a 256 | awk '{print $1}'
-    elif command -v sha256sum >/dev/null 2>&1; then
+    if command -v sha256sum >/dev/null 2>&1; then
       printf '%s' "$text" | sha256sum | awk '{print $1}'
+    elif command -v shasum >/dev/null 2>&1; then
+      printf '%s' "$text" | shasum -a 256 | awk '{print $1}'
     else
       exit 1
     fi

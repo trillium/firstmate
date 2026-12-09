@@ -92,7 +92,8 @@ printf 'counted change\n' >> "$DELTA_HOME/$DELTA_LOG_REL"
 wait "$READER_PID" || fail 'the shimmed growth run did not exit 0'
 assert_contains "$(<"$TMP_ROOT/growth2.out")" 'status=delta' 'the shimmed run lost the delta'
 [ "$(grep -cx perl "$EXEC_LOG" || true)" -ge 1 ] || fail 'growth did not run the bounded capture'
-[ "$(grep -cx shasum "$EXEC_LOG" || true)" -ge 2 ] || fail 'growth did not hash prefix and payload'
+# The reader prefers sha256sum and falls back to shasum; count either hasher.
+[ "$(grep -cxE 'sha256sum|shasum' "$EXEC_LOG" || true)" -ge 2 ] || fail 'growth did not hash prefix and payload'
 pass 'the capture and hashing path runs exactly once a real change lands'
 
 # A shrunk file reports the truncation with the hash of what actually remains.
@@ -126,11 +127,15 @@ if [ -e "$FM_TEST_REWRITE_DONE" ]; then
 fi
 printf '11:%s.%s:%s.%s:123:456\n' "$epoch" "$fraction" "$epoch" "$fraction"
 SH
-REAL_SHASUM=$(PATH=/usr/bin:/bin command -v shasum)
-cat > "$SUBSECOND_SHIM/shasum" <<SH
+# The reader prefers sha256sum and falls back to shasum, so shim whichever of
+# the two the restricted PATH below would otherwise resolve; each shim keys on
+# its final argument, the hashed file.
+write_hash_shim() { # <name> <real-path>
+  cat > "$SUBSECOND_SHIM/$1" <<SH
 #!/bin/sh
-"$REAL_SHASUM" "\$@" || exit \$?
-case "\$3" in
+"$2" "\$@" || exit \$?
+for last in "\$@"; do :; done
+case "\$last" in
 */prefix)
   if [ ! -e "\$FM_TEST_REWRITE_DONE" ]; then
     if [ "\${FM_TEST_REMOVE_LOG:-0}" = 1 ]; then
@@ -143,7 +148,13 @@ case "\$3" in
   ;;
 esac
 SH
-chmod +x "$SUBSECOND_SHIM/stat" "$SUBSECOND_SHIM/shasum"
+  chmod +x "$SUBSECOND_SHIM/$1"
+}
+for hasher in sha256sum shasum; do
+  real_hasher=$(PATH=/usr/bin:/bin command -v "$hasher" || true)
+  [ -z "$real_hasher" ] || write_hash_shim "$hasher" "$real_hasher"
+done
+chmod +x "$SUBSECOND_SHIM/stat"
 
 # A later-epoch rewrite changes only mtime/ctime: the stat gate must still
 # take the snapshot, where the prefix hash catches the changed bytes.

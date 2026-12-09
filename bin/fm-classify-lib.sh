@@ -57,7 +57,9 @@ _FM_CLASSIFY_UNAME_S=${_FM_UNAME:-$(uname -s 2>/dev/null)}
 
 # The crew current-state reader used for the "provably working" decision.
 # Overridable so tests can stub the run-step/pane verdict without a real worktree
-# or no-mistakes install; absent, it points at the real sibling script.
+# or no-mistakes install; absent, it points at the real sibling script. It runs
+# as `bash <path>`, never launched by path, because each #! launch on macOS 26
+# leaks kernel memory until reboot; an override must be a bash script.
 FM_CREW_STATE_BIN="${FM_CREW_STATE_BIN:-$_FM_CLASSIFY_LIB_DIR/fm-crew-state.sh}"
 
 # The one enumeration of every resolved state bin/fm-crew-state.sh can emit,
@@ -2882,7 +2884,7 @@ crew_absorb_class() {  # <id> [crew-state-line]
   if [ "$#" -ge 2 ]; then
     line=$2
   else
-    line=$("$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
+    line=$(bash "$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
   fi
   case "$line" in state:*) ;; *) _fm_pane_busy_record "$id" ''; printf 'none'; return ;; esac
   state=${line#state: }; state=${state%% *}
@@ -2969,7 +2971,7 @@ FM_GATE_FINDINGS_CHECKSUM_PREFIX='ask-user findings checksum: '
 crew_gate_awaits_human_decision() {  # <id> [state-line] -> <run-id> on stdout
   local id=$1 line=${2-} state src rest part human='' run=''
   [ -n "$id" ] || return 1
-  [ -n "$line" ] || line=$("$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
+  [ -n "$line" ] || line=$(bash "$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
   case "$line" in state:*) ;; *) return 1 ;; esac
   state=${line#state: }; state=${state%% *}
   [ "$state" = parked ] || return 1
@@ -2998,7 +3000,7 @@ crew_gate_awaits_human_decision() {  # <id> [state-line] -> <run-id> on stdout
 crew_parked_human_gate() {  # <id> <read-budget-seconds> -> "<run>\t<step>\t<checksum>"
   local id=$1 line run step='' checksum='' rest part
   [ -n "$id" ] || return 1
-  line=$(fm_run_timed "$2" "$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || return 1
+  line=$(fm_run_timed "$2" bash "$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || return 1
   [ -n "$line" ] || return 1
   run=$(crew_gate_awaits_human_decision "$id" "$line") || return 1
   rest="$line · "
@@ -3028,7 +3030,7 @@ crew_parked_human_gate() {  # <id> <read-budget-seconds> -> "<run>\t<step>\t<che
 crew_run_is_validating() {  # <id> -> "<run-id> <step>" on stdout
   local id=$1 line state src rest part step='' run=''
   [ -n "$id" ] || return 1
-  line=$("$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
+  line=$(bash "$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || true
   case "$line" in state:*) ;; *) return 1 ;; esac
   state=${line#state: }; state=${state%% *}
   [ "$state" = working ] || return 1
@@ -3152,7 +3154,7 @@ crew_aborted_run_superseded_by_busy() {  # <id>
   state=${STATE:-${FM_STATE_OVERRIDE:-${FM_HOME:-}/state}}
   config=${CONFIG:-${FM_CONFIG_OVERRIDE:-${FM_HOME:-}/config}}
   [ -e "$config/turnend-abort-absorb" ] || return 1
-  line=$("$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || return 1
+  line=$(bash "$FM_CREW_STATE_BIN" "$id" 2>/dev/null) || return 1
   case "$line" in
     "state: failed · source: run-step"*|"state: unknown · source: run-step"*) ;;
     *) return 1 ;;

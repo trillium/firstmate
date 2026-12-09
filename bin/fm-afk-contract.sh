@@ -200,7 +200,7 @@ fm_afk_contract_live_ordinary_workers() {  # [state-dir]
     [ "$(grep '^kind=' "$meta" 2>/dev/null | tail -1 | cut -d= -f2-)" != secondmate ] || continue
     id=${meta##*/}
     id=${id%.meta}
-    line=$(FM_CREW_STATE_NO_FORGE=1 FM_STATE_OVERRIDE="$state" "$FM_AFK_CONTRACT_DIR/fm-crew-state.sh" "$id" 2>/dev/null | head -1)
+    line=$(FM_CREW_STATE_NO_FORGE=1 FM_STATE_OVERRIDE="$state" bash "$FM_AFK_CONTRACT_DIR/fm-crew-state.sh" "$id" 2>/dev/null | head -1)
     case "$line" in 'state: '*) ;; *) continue ;; esac
     line=${line#state: }
     fm_crew_state_in "${line%% *}" "$FM_CREW_STATES_WORKING" || continue

@@ -185,10 +185,10 @@ fm_pf_home_id_valid() {
 }
 
 fm_pf_sha256() {
-  if command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 2>/dev/null | awk '{print $1}'
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     sha256sum 2>/dev/null | awk '{print $1}'
+  elif command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 2>/dev/null | awk '{print $1}'
   else
     return 1
   fi

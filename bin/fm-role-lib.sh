@@ -347,10 +347,10 @@ fm_role_parse_file() {
 
 # fm_role_sha256_stdin - hex digest of stdin on either digest tool.
 fm_role_sha256_stdin() {
-  if command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 2>/dev/null | awk '{print $1}'
-  else
+  if command -v sha256sum >/dev/null 2>&1; then
     sha256sum 2>/dev/null | awk '{print $1}'
+  else
+    shasum -a 256 2>/dev/null | awk '{print $1}'
   fi
 }
 

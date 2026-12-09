@@ -91,7 +91,7 @@ expect_gnu_timeout_call() {  # <home> <command-name> <label>
   expect_code 124 "$status" "$label checkpoint exit"
   assert_contains "$(cat "$home/out.txt")" "checkpoint: no actionable wake within 1s" \
     "$label did not return a quiet checkpoint"
-  [ "$(cat "$home/timeout-calls" 2>/dev/null)" = "$name --signal=INT --kill-after=5s 1 $home/root/bin/fm-watch.sh" ] \
+  [ "$(cat "$home/timeout-calls" 2>/dev/null)" = "$name --signal=INT --kill-after=5s 1 bash $home/root/bin/fm-watch.sh" ] \
     || fail "$label did not run $name with the watcher bound: $(cat "$home/timeout-calls" 2>/dev/null)"
 }
 
@@ -121,7 +121,11 @@ test_non_gnu_timeout_falls_back_to_perl_before_escalating() {
   fallback_bin="$home/fixture-bin"
   make_isolated_checkpoint "$home" bash dirname mktemp rm perl grep cat
   write_non_gnu_timeout_stub "$fallback_bin/timeout"
-  cat > "$home/root/bin/fm-watch.sh" <<'PL'
+  # The checkpoint runs the watcher as `bash <path>`, so the Perl behavior sits
+  # behind a bash shim that execs it in place, keeping the watcher's pid.
+  # shellcheck disable=SC2016  # the shim, not this test, expands $0.
+  printf '#!/usr/bin/env bash\nexec perl "${0%%/*}/fm-watch.pl"\n' > "$home/root/bin/fm-watch.sh"
+  cat > "$home/root/bin/fm-watch.pl" <<'PL'
 #!/usr/bin/env perl
 use strict;
 use warnings;

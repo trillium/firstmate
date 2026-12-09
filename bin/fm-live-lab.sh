@@ -128,9 +128,17 @@ usage() { help_text >&2; exit 2; }
 
 real_dir() { (cd -P -- "$1" 2>/dev/null && pwd -P); }
 
+sha256_hex() {  # [file] -> sha256 of the file, or of stdin without one
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum "$@" | awk '{print $1}'
+  else
+    shasum -a 256 "$@" | awk '{print $1}'
+  fi
+}
+
 digest() {  # <file> -> sha256 of its bytes, or "absent"
   [ -f "$1" ] || { echo absent; return; }
-  shasum -a 256 "$1" | awk '{print $1}'
+  sha256_hex "$1"
 }
 
 treehouse_listing() { ls -1A "$TREEHOUSE_DIR" 2>/dev/null || true; }
@@ -512,9 +520,11 @@ cmd_up() {
   case "$CLAUDE_DIR" in ''|/*) ;; *) die "CLAUDE_CONFIG_DIR must be an absolute path" ;; esac
   CLAUDE_STORE="${CLAUDE_DIR:-$HOME}/.claude.json"
   [ -z "$root" ] || [ ! -e "$root" ] || die "refusing '$root': a lab root must not exist yet"
-  for tool in git tmux jq node python3 shasum "$harness"; do
+  for tool in git tmux jq node python3 "$harness"; do
     command -v "$tool" >/dev/null 2>&1 || die "$tool is required and was not found on PATH"
   done
+  command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 \
+    || die "sha256sum or shasum is required and was not found on PATH"
 
   if [ -z "$root" ]; then
     root=$(mktemp -d /tmp/fmlab.XXXXXX) || die "cannot create a lab root"
@@ -820,7 +830,7 @@ cmd_down() {
   # A spawn keeps /tmp/fm-<id> and /tmp/fm-<id>+<sha256 of the spawning home>.
   # The second is scoped to this lab home for any task it spawned; the first is
   # removed only for the lab's own unique ids, since another home may share it.
-  home_hash=$(printf '%s' "$LAB" | shasum -a 256 | awk '{print $1}')
+  home_hash=$(printf '%s' "$LAB" | sha256_hex)
   ids=("$MATE_ID" "$WORKER_ID")
   for meta in "$LAB"/state/*.meta; do
     [ -f "$meta" ] && ids+=("$(basename "$meta" .meta)")

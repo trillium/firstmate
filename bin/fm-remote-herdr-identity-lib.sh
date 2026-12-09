@@ -63,10 +63,10 @@ fm_remote_herdr_recorded_owner() { # <owner-file>
 
 fm_remote_herdr_root_id() { # <fm-root>
   local digest
-  if command -v shasum >/dev/null 2>&1; then
-    read -r digest _ < <(printf '%s' "$1" | shasum -a 256) || return 1
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     read -r digest _ < <(printf '%s' "$1" | sha256sum) || return 1
+  elif command -v shasum >/dev/null 2>&1; then
+    read -r digest _ < <(printf '%s' "$1" | shasum -a 256) || return 1
   else
     return 1
   fi

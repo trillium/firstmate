@@ -190,10 +190,10 @@ fingerprint_credential() {
   cred=$(printf '%s' "$cred" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
   [ -n "$cred" ] || { printf 'unknown\n'; return 0; }
 
-  if command -v shasum >/dev/null 2>&1; then
-    digest=$(printf '%s%s' "$DOMAIN_LABEL" "$cred" | shasum -a 256 2>/dev/null | awk '{print $1}')
-  elif command -v sha256sum >/dev/null 2>&1; then
+  if command -v sha256sum >/dev/null 2>&1; then
     digest=$(printf '%s%s' "$DOMAIN_LABEL" "$cred" | sha256sum 2>/dev/null | awk '{print $1}')
+  elif command -v shasum >/dev/null 2>&1; then
+    digest=$(printf '%s%s' "$DOMAIN_LABEL" "$cred" | shasum -a 256 2>/dev/null | awk '{print $1}')
   elif command -v openssl >/dev/null 2>&1; then
     digest=$(printf '%s%s' "$DOMAIN_LABEL" "$cred" | openssl dgst -sha256 2>/dev/null | awk '{print $NF}')
   else
