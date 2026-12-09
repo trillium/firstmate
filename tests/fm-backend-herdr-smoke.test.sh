@@ -271,15 +271,31 @@ pass "real herdr: BOTH workspace ids/labels AND both tasks' pane ids survive a s
 fm_backend_herdr_kill "$SESSION:$SM_PANE_ID"
 
 # --- send_text_line (atomic run) ---------------------------------------------
+# The restart above gives the task pane a fresh shell, and a line sent before
+# that shell is up, or a capture taken after one fixed short sleep, can show
+# only the restored prompt. Wait, bounded, for the restored shell, then poll
+# for the output.
+
+ready=0
+for _ in $(seq 1 50); do
+  fg_cwd=$(fm_backend_herdr_current_path "$TARGET")
+  out=$(fm_backend_herdr_capture "$TARGET" 20 2>/dev/null) || out=
+  if [ -n "$fg_cwd" ]; then
+    case "$out" in *[![:space:]]*) ready=1; break ;; esac
+  fi
+  sleep 0.2
+done
+[ "$ready" -eq 1 ] || fail "real herdr: the task pane's shell did not come back after the restart"$'\n'"$out"
 
 fm_backend_herdr_send_text_line "$TARGET" "echo captain-on-deck-line" \
   || fail "send_text_line failed"
-sleep 0.5
-out=$(fm_backend_herdr_capture "$TARGET" 20) || fail "capture failed after send_text_line"
-case "$out" in
-  *captain-on-deck-line*) : ;;
-  *) fail "real herdr: send_text_line did not run and echo the line"$'\n'"$out" ;;
-esac
+seen=0
+for _ in $(seq 1 25); do
+  out=$(fm_backend_herdr_capture "$TARGET" 20) || fail "capture failed after send_text_line"
+  case "$out" in *captain-on-deck-line*) seen=1; break ;; esac
+  sleep 0.2
+done
+[ "$seen" -eq 1 ] || fail "real herdr: send_text_line did not run and echo the line"$'\n'"$out"
 pass "real herdr: send_text_line runs a command atomically (pane run) and its output is capturable"
 
 # --- send_literal + send_key(Enter), the two-step launch-command form -------
