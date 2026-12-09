@@ -28,7 +28,7 @@ permissions:
 # 2026-10-25 hit the required-gate skip), so install it pinned beside the Pi
 # package rather than depend on what the image happens to bundle.
 env:
-  FM_PI_PACKAGE_VERSION: '0.87.1'
+  FM_PI_PACKAGE_VERSION: '1.8.0'
   FM_TYPESCRIPT_VERSION: '5.9.3'
   # True only for pull requests that already run the suite without the
   # outside full-ci gate. The runner owns the mapping and the full-lane

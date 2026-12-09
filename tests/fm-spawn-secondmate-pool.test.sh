@@ -55,6 +55,10 @@ case "${1:-}" in
     ;;
   send-keys)
     text=${4:-}
+    # This fork's spawn appends a stderr capture and refusal-status marker to
+    # the interactive command (`treehouse get 2> <file>; ...`); the command
+    # itself is everything before that suffix.
+    text=${text%% 2> *}
     case "$text" in
       'treehouse get')
         printf '%s\n' "$text" >> "$FM_FAKE_TREEHOUSE_LOG"
