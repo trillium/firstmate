@@ -300,12 +300,8 @@ done
 if [ "$seen" -ne 1 ]; then
   {
     echo "diag: pane get $PANE_ID"; herdr pane get "$PANE_ID" --session "$SESSION" 2>&1
-    echo "diag: pane process-info $PANE_ID"; herdr pane process-info "$PANE_ID" --session "$SESSION" 2>&1
-    echo "diag: pane list"; herdr pane list --session "$SESSION" 2>&1
-    echo "diag: pane run direct"; herdr pane run "$PANE_ID" "echo diag-direct-six" --session "$SESSION" 2>&1
-    sleep 1
-    echo "diag: pane read visible"; herdr pane read "$PANE_ID" --source visible --session "$SESSION" 2>&1
-    echo "diag: process tree"; ps -eo pid,ppid,stat,tty,etime,args --forest 2>&1 | tail -40
+    echo "diag: pane read visible"; herdr pane read "$PANE_ID" --source visible --session "$SESSION" 2>&1 | nl -ba
+    for n in 5 20 23 40; do echo "diag: pane read recent --lines $n"; herdr pane read "$PANE_ID" --source recent --lines "$n" --session "$SESSION" 2>&1 | nl -ba; done
   } >&2
   fail "real herdr: send_text_line did not run and echo the line"$'\n'"$out"
 fi
