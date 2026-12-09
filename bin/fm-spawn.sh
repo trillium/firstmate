@@ -383,8 +383,7 @@
 #   still records with a positively alive agent endpoint, naming the owning task;
 #   only a positively alive endpoint vetoes, and the calling task's own record
 #   (relaunch) never counts.
-#   The root home acquires every task slot (the pane's `treehouse get` and the
-#   Herdr and t3code durable leases alike) from Treehouse's default pool; a
+#   The root home acquires every task slot from Treehouse's default pool; a
 #   local secondmate home passes `--root` so its slot comes from a pool outside
 #   the Firstmate home and is a worktree of that home's own clone, never
 #   another home's (bin/fm-wake-lib.sh's fm_treehouse_spawn_root owns the choice).
@@ -1832,6 +1831,7 @@ T3CODE_LAUNCH_UNCONFIRMED=0
 T3CODE_PROJECT_ID=
 T3CODE_MODEL_SELECTION=
 HERDR_LEASED=0
+HC_KEEP_LEASED=0
 HERDR_PROJECTION_ABORT_CLEANUP=0
 HERDR_PROJECTION_ABORT_SESSION=
 HERDR_PROJECTION_ABORT_TASK_PANE=
@@ -2132,6 +2132,23 @@ spawn_abort_cleanup() {
       :
     else
       echo "warning: the worktree $WT stays leased to $ID after the failed spawn; once inspected, run 'treehouse return --force $WT' from $PROJ_ABS" >&2
+    fi
+  fi
+  # A kept terminal can restart in the slot even after every process exits.
+  # Return its lease only if no launch was sent, the exact endpoint is closed,
+  # and the copy is clean. A worker may leave unpublished commits in a clean
+  # copy, and a failed create with no address can still have made a terminal.
+  if [ "$HC_KEEP_LEASED" = 1 ] && [ "$status" -ne 0 ] &&
+    [ ! -e "$STATE/$ID.meta" ] && [ ! -L "$STATE/$ID.meta" ]; then
+    local hc_slot_status
+    if [ -n "${T:-}" ] && fm_backend_hc_kill "$T" "" "$W" &&
+      [ "$SPAWN_LAUNCH_SENT" = 0 ] &&
+      hc_slot_status=$(git -C "$WT" status --porcelain --untracked-files=all 2>/dev/null) &&
+      [ -z "$hc_slot_status" ] &&
+      (cd "$PROJ_ABS" && spawn_treehouse return --force "$WT") >/dev/null 2>&1; then
+      SPAWN_ENDPOINT_CLOSED=1
+    else
+      echo "warning: $WT stays leased to $ID after the failed spawn; inspect the copy and close any kept terminal for $W before returning the slot" >&2
     fi
   fi
   # A spawn that aborts after claiming its slot but before its record survives
@@ -5502,6 +5519,15 @@ if [ -e "$STATE/$ID.backlog-close" ] || [ -L "$STATE/$ID.backlog-close" ]; then
   exit 1
 fi
 
+# Lease outside the terminal so the slot survives loss of its processes.
+spawn_lease_task_slot() {
+  WT=$(cd "$PROJ_ABS" && spawn_treehouse get --lease --lease-holder "$ID") || {
+    echo "error: treehouse get --lease failed to lease a worktree for $ID from $PROJ_ABS${T:+; $(spawn_endpoint_hint)}" >&2
+    exit 1
+  }
+  [ -n "$WT" ] || { echo "error: treehouse get --lease did not report a worktree for $ID" >&2; exit 1; }
+}
+
 W="fm-$ID"
 # tmux parses `.` in a target as the window/pane separator, so a dotted task id
 # needs a dot-free window name; fm_backend_validate_task_endpoint accepts it.
@@ -5954,8 +5980,15 @@ EOF
     T="$TERN_SESSION_ID:$TERN_BLOCK_ID"
     ;;
   hc)
+    HC_CWD=$PROJ_ABS
     HC_SES=$(fm_backend_hc_container_ensure) || exit 1
-    HC_TERMINAL=$(fm_backend_hc_create_task "$HC_SES" "$W" "$PROJ_ABS") || exit 1
+    if [ "${FM_HC_KEEP_TASKS:-}" = 1 ]; then
+      spawn_lease_task_slot
+      HC_KEEP_LEASED=1
+      validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID)"
+      HC_CWD=$WT
+    fi
+    HC_TERMINAL=$(fm_backend_hc_create_task "$HC_SES" "$W" "$HC_CWD") || exit 1
     T="$HC_SES:$HC_TERMINAL"
     ;;
   orca)
@@ -6140,24 +6173,6 @@ spawn_send_key() { # <target> <key>
   esac
 }
 
-# Lease the task copy durably instead of typing the interactive `treehouse get`
-# into the pane. That command runs a subshell, so the later `cd` lands inside
-# it and the pane's top-level shell stays in the project; Herdr restores a pane
-# from that top-level shell's cwd, so a host restart reopened every worker in
-# the primary clone. A durable lease needs no subshell, which lets the cd in
-# spawn_enter_recorded_worktree move the top-level shell itself. A lease
-# outlives its pane, so an aborted spawn returns it (spawn_abort_cleanup) and
-# bin/fm-teardown.sh returns it for a finished task.
-spawn_lease_herdr_slot() {
-  WT=$(cd "$PROJ_ABS" && spawn_treehouse get --lease --lease-holder "$ID") || {
-    echo "error: treehouse get --lease failed to lease a worktree for $ID from $PROJ_ABS; $(spawn_endpoint_hint)" >&2
-    exit 1
-  }
-  [ -n "$WT" ] || { echo "error: treehouse get --lease did not report a worktree for $ID" >&2; exit 1; }
-  HERDR_LEASED=1
-  validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID; once inspected, release it with 'treehouse return --force $WT' from $PROJ_ABS)"
-}
-
 # Enter the exact copy recorded for this task immediately before trust setup and
 # launch. Herdr restores a pane's shell cwd from its durable tab layout, so a
 # treehouse subshell's foreground cwd is not enough to keep a later pane restart
@@ -6178,13 +6193,15 @@ spawn_enter_recorded_worktree() {
 # starts. Zellij and cmux implement this read with a shell probe, so keeping it
 # before launch prevents the probe from becoming input to a live worker.
 spawn_assert_agent_worktree() {
-  local expected seen i last_poll=19 agent_status
+  local expected seen i last_poll=19 agent_status resent=0 started=$SECONDS
   [ "$KIND" = secondmate ] && return 0
   case "$BACKEND" in orca|t3code) return 0 ;; esac
   expected=$(real_path_or_raw "$WT")
   # The out-of-pane Herdr lease no longer waits for the new shell to process
   # treehouse get. Allow its former minute of startup tolerance here, and
   # repeat the idempotent cd once in case input arrived before shell readiness.
+  # Each live Herdr read costs about as much as the sleep, so the resend is due
+  # after 20 reads or 10 seconds, whichever comes first.
   [ "$BACKEND" != herdr ] || last_poll=120
   for i in $(seq 0 "$last_poll"); do
     [ "$i" -eq 0 ] || sleep 0.5
@@ -6192,7 +6209,9 @@ spawn_assert_agent_worktree() {
     if [ -n "$seen" ] && [ "$(real_path_or_raw "$seen")" = "$expected" ]; then
       return 0
     fi
-    if [ "$BACKEND" = herdr ] && [ "$i" -eq 20 ]; then
+    if [ "$BACKEND" = herdr ] && [ "$resent" -eq 0 ] \
+      && { [ "$i" -ge 20 ] || [ $((SECONDS - started)) -ge 10 ]; }; then
+      resent=1
       spawn_enter_recorded_worktree
     fi
   done
@@ -6794,8 +6813,10 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
   if [ "$BACKEND" = t3code ]; then
     :
   elif [ "$BACKEND" = herdr ]; then
-    spawn_lease_herdr_slot
-  else
+    spawn_lease_task_slot
+    HERDR_LEASED=1
+    validate_spawn_worktree "treehouse get --lease" "$WT (leased to $ID; once inspected, release it with 'treehouse return --force $WT' from $PROJ_ABS)"
+  elif [ "$HC_KEEP_LEASED" = 0 ]; then
     # A local secondmate home acquires its slot from its own pool outside the
     # home (fm_treehouse_spawn_root); the root home uses Treehouse's default.
     spawn_treehouse_get_cmd='treehouse get'
@@ -6916,8 +6937,7 @@ elif [ "$KIND" != secondmate ] && [ "$BACKEND" != orca ]; then
     fi
   fi
 
-  # Claim the pool slot for this task. Except on Herdr, whose slot
-  # spawn_lease_herdr_slot leased durably, the interactive `treehouse get` sent
+  # Claim the pool slot for this task. The interactive `treehouse get` sent
   # to the pane above records only a process lease, so Treehouse cannot say
   # which task a slot belongs to once that task's worker exits - and that is
   # exactly when the slot is handed on and this task's worktree= line goes
@@ -8191,6 +8211,7 @@ preserve_relaunch_meta() {
   if [ "$BACKEND" = hc ]; then
     echo "hc_session=$HC_SES"
     echo "hc_terminal=$HC_TERMINAL"
+    [ "$HC_KEEP_LEASED" = 0 ] || echo "hc_keep=1"
   fi
   if [ "$KIND" = secondmate ]; then
     echo "home=$PROJ_ABS"
