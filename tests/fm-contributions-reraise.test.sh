@@ -41,7 +41,10 @@ new_home() {
 set -eu
 case "$*" in
   'pr view '*headRefOid,reviewDecision*)
-    jq -n --arg head "$(cat "$FORGE/head")" '{headRefOid:$head,reviewDecision:"APPROVED"}' ;;
+    jq -n --arg head "$(cat "$FORGE/head")" \
+          --arg committed "$(cat "$FORGE/committed_at" 2>/dev/null || printf '')" '
+      {headRefOid:$head,reviewDecision:"APPROVED",
+       commits:(if $committed != "" then [{oid:$head,committedDate:$committed}] else [] end)}' ;;
   'pr view '*headRefOid*) cat "$FORGE/head" ;;
   'pr view '*state*) printf 'OPEN\n' ;;
   'api repos/o/r/pulls/8'|'api repos/o/r/pulls/9'|'api repos/o/r/pulls/10')
@@ -343,19 +346,19 @@ test_reminder_waits_full_interval_not_every_poll() {
     body:"Please address this review comment",html_url:"https://github.com/o/r/pull/8#pullrequestreview-201",
     state:"CHANGES_REQUESTED",submitted_at:"2026-09-16T08:00:00Z",commit_id:$head}]' > "$home/forge/reviews.json"
   # Initial poll at 08:01:00Z with 1h interval (3600s).
-  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 \
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 FM_CONTRIBUTIONS_RERAISE_INTERVAL=3600 \
     "$ROOT/bin/fm-contributions.sh" poll >/dev/null || fail 'initial poll failed'
   ack_pending "$home" 2026-09-16T08:01:00Z
   # At 09:05:00Z (1h 4m after ack), snooze expired, reminder is raised.
-  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 \
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 FM_CONTRIBUTIONS_RERAISE_INTERVAL=3600 \
     "$ROOT/bin/fm-contributions.sh" poll) || fail 'poll at 09:05:00Z failed'
   printf '%s\n' "$out" | grep -Eq 'unanswered' || fail "reminder missing at 09:05:00Z: $out"
   # Next poll at 09:06:00Z (1 minute later without ack): MUST NOT wake again!
-  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:06:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 \
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:06:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 FM_CONTRIBUTIONS_RERAISE_INTERVAL=3600 \
     "$ROOT/bin/fm-contributions.sh" poll) || fail 'poll at 09:06:00Z failed'
   [ -z "$out" ] || fail "reminder repeated on subsequent poll before interval passed: $out"
   # At 10:10:00Z (1h 5m after last raise at 09:05:00Z): wakes again!
-  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T10:10:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 \
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T10:10:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 FM_CONTRIBUTIONS_RERAISE_INTERVAL=3600 \
     "$ROOT/bin/fm-contributions.sh" poll) || fail 'poll at 10:10:00Z failed'
   printf '%s\n' "$out" | grep -Eq 'unanswered' || fail "reminder missing at 10:10:00Z: $out"
   pass 'reminders wait a full interval after snooze expires instead of repeating every poll'
@@ -427,9 +430,247 @@ test_ack_matches_exact_thread_key() {
   pass 'ack matches thread keys exactly and does not snooze prefix-matching keys'
 }
 
+test_excluded_bot_does_not_cause_unanswered_wake() {
+  local home out
+  home=$(new_home excluded-bot)
+  printf '3600\n' > "$home/config/contribution-reraise-interval"
+  # An excluded / unconfigured bot comments at 08:00:00Z with author_association "NONE".
+  jq -n '[{id:501,user:{login:"greptile-apps[bot]"},author_association:"NONE",
+    body:"Excluded bot comment",html_url:"https://github.com/o/r/pull/8#issuecomment-501",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"}]' > "$home/forge/comments.json"
+  # Initial poll at 08:01:00Z with 1h interval.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z \
+    "$ROOT/bin/fm-contributions.sh" poll >/dev/null || fail 'initial poll failed'
+  # Condition should be clear and no unanswered record created because bot is excluded.
+  jq -e '.records[0].unanswered == null' "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'unanswered condition was created for excluded bot'
+  # Poll after interval (09:05:00Z) should still be silent.
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z \
+    "$ROOT/bin/fm-contributions.sh" poll) || fail 'poll at 09:05:00Z failed'
+  [ -z "$out" ] || fail "excluded bot caused an alert: $out"
+
+  # Now configure the bot in config/contribution-review-bots and verify it is recognized.
+  printf 'greptile-apps[bot]\n' > "$home/config/contribution-review-bots"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z \
+    "$ROOT/bin/fm-contributions.sh" poll >/dev/null || fail 'poll with configured bot failed'
+  # Condition is now active and tracks the configured review bot:
+  jq -e '.records[0].unanswered != null and .records[0].unanswered.author == "greptile-apps[bot]"' \
+    "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'configured review bot was not recorded as unanswered'
+  ack_pending "$home" 2026-09-16T09:05:00Z
+  # After 1h interval passes (at 10:10:00Z), unanswered re-raise wake fires:
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T10:10:00Z \
+    "$ROOT/bin/fm-contributions.sh" poll) || fail 'poll at 10:10:00Z failed'
+  printf '%s\n' "$out" | grep -Eq 'unanswered https://github.com/o/r/pull/8 greptile-apps\[bot\] 2h$' \
+    || fail "configured review bot did not raise unanswered wake: $out"
+  pass 'excluded bots and non-maintainers do not cause alerts while configured review bots do'
+}
+
+test_push_after_comment_clears_via_forge_commit_time() {
+  local home out
+  home=$(new_home push-clears-via-commits)
+  # Maintainer commented at 08:00:00Z.
+  jq -n '[{id:601,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Please update this",html_url:"https://github.com/o/r/pull/8#issuecomment-601",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"}]' > "$home/forge/comments.json"
+  # Initial poll at 08:01:00Z and ack.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'initial poll failed'
+  ack_pending "$home" 2026-09-16T08:01:00Z
+  # At 12:05:00Z, unanswered wake fires.
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T12:05:00Z "$ROOT/bin/fm-contributions.sh" poll) \
+    || fail 'poll before push failed'
+  printf '%s\n' "$out" | grep -Eq 'unanswered' || fail "unanswered wake missing before push: $out"
+
+  # Author pushes HEAD_B committed at 12:30:00Z (after the comment at 08:00:00Z).
+  # Notice: we do NOT set forge/pushed_at (simulating GitHub REST PR endpoint lacking pushed_at).
+  # Instead, forge/committed_at is read via pr view --json headRefOid,reviewDecision,commits.
+  rm -f "$home/forge/pushed_at"
+  printf '%s\n' "$HEAD_B" > "$home/forge/head"
+  printf '2026-09-16T12:30:00Z\n' > "$home/forge/committed_at"
+
+  # Poll at 13:00:00Z: push after comment clears reminder!
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T13:00:00Z "$ROOT/bin/fm-contributions.sh" poll) \
+    || fail 'poll after push failed'
+  [ -z "$out" ] || fail "woke after author pushed commit after comment: $out"
+  with_home "$home" "$ROOT/bin/fm-contributions.sh" pending \
+    | jq -e 'any(.type == "unanswered") | not' >/dev/null \
+    || fail 'pending unanswered signal present after push'
+  jq -e '.records[0].unanswered == null' "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'record kept unanswered state after push'
+  pass 'push after comment clears reminder via commits committedDate from pr view'
+}
+
+test_ack_of_source_comment_records_ack() {
+  local home token_old token_src
+  home=$(new_home ack-source)
+  # Two maintainer comments: 101 is older, 102 is the latest and so the unanswered source.
+  jq -n '[{id:101,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Older note",html_url:"https://github.com/o/r/pull/8#issuecomment-101",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"},
+    {id:102,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Latest note",html_url:"https://github.com/o/r/pull/8#issuecomment-102",
+    created_at:"2026-09-16T08:30:00Z",updated_at:"2026-09-16T08:30:00Z"}]' > "$home/forge/comments.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:31:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'initial poll failed'
+  jq -e '.records[0].unanswered.source == "https://github.com/o/r/pull/8#issuecomment-102"' \
+    "$home/data/delivery/contributions.json" >/dev/null || fail 'unanswered source is not the latest comment'
+  token_old=$(with_home "$home" "$ROOT/bin/fm-contributions.sh" pending | jq -er 'map(select(.token | startswith("comment:101:"))) | first | .token') \
+    || fail 'no pending token for the older comment'
+  token_src=$(with_home "$home" "$ROOT/bin/fm-contributions.sh" pending | jq -er 'map(select(.token | startswith("comment:102:"))) | first | .token') \
+    || fail 'no pending token for the source comment'
+  # Acknowledging an unrelated comment must not snooze the unanswered reminder.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:35:00Z "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token_old" \
+    || fail 'ack of unrelated comment failed'
+  jq -e '.records[0].unanswered.acked == null' "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'ack of an unrelated comment snoozed the unanswered reminder'
+  # Acknowledging the comment that is the unanswered source records the ack.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:40:00Z "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token_src" \
+    || fail 'ack of source comment failed'
+  jq -e '.records[0].unanswered.acked == "2026-09-16T08:40:00Z"' "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'ack of the unanswered source comment did not set unanswered.acked'
+  pass 'acking the unanswered source comment records the ack and an unrelated comment does not'
+}
+
+test_old_pr_reminder_ack_does_not_snooze_newer_comment() {
+  local home token
+  home=$(new_home old-reminder-ack)
+  printf '3600\n' > "$home/config/contribution-reraise-interval"
+  jq -n '[{id:101,user:{login:"maintainer"},author_association:"OWNER",
+    body:"First ask",html_url:"https://github.com/o/r/pull/8#issuecomment-101",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"}]' > "$home/forge/comments.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'poll for the first comment failed'
+  token=$(with_home "$home" "$ROOT/bin/fm-contributions.sh" pending | jq -er 'map(select(.token | startswith("unanswered:pr:101:"))) | first | .token') \
+    || fail 'no reminder for the first comment'
+  # A newer maintainer comment arrives while that reminder is still pending.
+  jq -n '[{id:101,user:{login:"maintainer"},author_association:"OWNER",
+    body:"First ask",html_url:"https://github.com/o/r/pull/8#issuecomment-101",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"},
+   {id:102,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Newer ask",html_url:"https://github.com/o/r/pull/8#issuecomment-102",
+    created_at:"2026-09-16T09:10:00Z",updated_at:"2026-09-16T09:10:00Z"}]' > "$home/forge/comments.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:15:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'poll for the newer comment failed'
+  jq -e '.records[0].unanswered.id == 102' "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'unanswered source is not the newer comment'
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:20:00Z "$ROOT/bin/fm-contributions.sh" ack delivery https://github.com/o/r/pull/8 "$token" \
+    || fail 'ack of the old reminder failed'
+  jq -e '.records[0].unanswered.acked == null' "$home/data/delivery/contributions.json" >/dev/null \
+    || fail 'acking the old reminder snoozed the newer comment'
+  pass 'acking an old PR reminder does not snooze a newer comment'
+}
+
+test_thread_reminders_do_not_delay_pr_reminder() {
+  local home
+  home=$(new_home thread-vs-pr)
+  printf '7200\n' > "$home/config/contribution-reraise-interval"
+  jq -n --arg head "$HEAD_A" '[{id:12,user:{login:"maintainer"},author_association:"OWNER",body:"Review 12",
+      html_url:"https://github.com/o/r/pull/8#pullrequestreview-12",state:"CHANGES_REQUESTED",
+      submitted_at:"2026-09-16T08:00:00Z",commit_id:$head}]' > "$home/forge/reviews.json"
+  jq -n '[{id:201,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Separate PR-level ask",html_url:"https://github.com/o/r/pull/8#issuecomment-201",
+    created_at:"2026-09-16T08:30:00Z",updated_at:"2026-09-16T08:30:00Z"}]' > "$home/forge/comments.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:31:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'initial poll failed'
+  # The review thread is reminded hourly at 09:31.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:31:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'thread reminder poll failed'
+  # Thread activity must not push back the separate PR-level comment's own interval.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T10:30:30Z FM_CONTRIBUTIONS_REPLY_AGE=3600 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'PR reminder poll failed'
+  with_home "$home" "$ROOT/bin/fm-contributions.sh" pending | jq -e 'any(.[]; .token | startswith("unanswered:pr:201:"))' >/dev/null \
+    || fail 'thread reminders delayed the PR-level reminder past its interval'
+  pass 'review thread reminders do not delay a separate PR comment reminder'
+}
+
+test_due_thread_reminder_does_not_suppress_pr_reminder() {
+  local home out
+  home=$(new_home thread-and-pr-due)
+  printf '7200\n' > "$home/config/contribution-reraise-interval"
+  jq -n --arg head "$HEAD_A" '[{id:12,user:{login:"maintainer"},author_association:"OWNER",body:"Review 12",
+      html_url:"https://github.com/o/r/pull/8#pullrequestreview-12",state:"CHANGES_REQUESTED",
+      submitted_at:"2026-09-16T08:00:00Z",commit_id:$head}]' > "$home/forge/reviews.json"
+  jq -n '[{id:201,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Separate PR-level ask",html_url:"https://github.com/o/r/pull/8#issuecomment-201",
+    created_at:"2026-09-16T08:30:00Z",updated_at:"2026-09-16T08:30:00Z"}]' > "$home/forge/comments.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:31:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'initial poll failed'
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:31:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'thread reminder poll failed'
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T10:31:00Z FM_CONTRIBUTIONS_REPLY_AGE=3600 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'poll with both reminders due failed'
+  out=$(with_home "$home" "$ROOT/bin/fm-contributions.sh" pending) || fail 'pending failed'
+  printf '%s\n' "$out" | jq -e 'any(.[]; .token | startswith("unanswered:review:12:2026-09-16T10:31:00Z"))' >/dev/null \
+    || fail "thread reminder missing when both reminders are due: $out"
+  printf '%s\n' "$out" | jq -e 'any(.[]; .token | startswith("unanswered:pr:201:"))' >/dev/null \
+    || fail "due thread reminder suppressed the PR-level reminder: $out"
+  pass 'a due review thread reminder does not suppress a due PR comment reminder'
+}
+
+test_tracked_review_pr_reminder_uses_own_interval() {
+  local home
+  home=$(new_home tracked-review-own-interval)
+  printf '3600\n' > "$home/config/contribution-reraise-interval"
+  jq -n --arg head "$HEAD_A" '[{id:12,user:{login:"maintainer"},author_association:"OWNER",body:"Review 12",
+      html_url:"https://github.com/o/r/pull/8#pullrequestreview-12",state:"CHANGES_REQUESTED",
+      submitted_at:"2026-09-16T08:00:00Z",commit_id:$head}]' > "$home/forge/reviews.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z FM_CONTRIBUTIONS_REPLY_AGE=14400 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'initial poll failed'
+  # The thread reply age (4h) is far off; the PR-level interval (1h) is due.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z FM_CONTRIBUTIONS_REPLY_AGE=14400 "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'PR interval poll failed'
+  with_home "$home" "$ROOT/bin/fm-contributions.sh" pending | jq -e 'any(.[]; .token | startswith("unanswered:pr:12:"))' >/dev/null \
+    || fail 'a thread-tracked review suppressed its PR-level reminder until the thread reply age'
+  pass 'a thread-tracked review gets its PR-level reminder on the PR interval, not the reply age'
+}
+
+test_review_bot_pr_reminder_keeps_review_bot_flag() {
+  local home
+  home=$(new_home bot-pr-reminder)
+  printf '3600\n' > "$home/config/contribution-reraise-interval"
+  printf 'greptile-apps[bot]\n' > "$home/config/contribution-review-bots"
+  jq -n '[{id:501,user:{login:"greptile-apps[bot]"},author_association:"NONE",
+    body:"Bot finding",html_url:"https://github.com/o/r/pull/8#issuecomment-501",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"}]' > "$home/forge/comments.json"
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'initial poll failed'
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T09:05:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'reminder poll failed'
+  with_home "$home" "$ROOT/bin/fm-contributions.sh" pending \
+    | jq -e 'any(.[]; (.token | startswith("unanswered:pr:501:")) and .review_bot == true)' >/dev/null \
+    || fail 'PR reminder for a review bot dropped review_bot:true'
+  pass 'a PR reminder for a review bot keeps review_bot:true'
+}
+
+test_disabling_interval_withdraws_pending_pr_reminder() {
+  local home out
+  home=$(new_home withdraw-pending-pr-reminder)
+  jq -n '[{id:301,user:{login:"maintainer"},author_association:"OWNER",
+    body:"Please rebase this",html_url:"https://github.com/o/r/pull/8#issuecomment-301",
+    created_at:"2026-09-16T08:00:00Z",updated_at:"2026-09-16T08:00:00Z"}]' > "$home/forge/comments.json"
+  out=$(with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T08:01:00Z "$ROOT/bin/fm-contributions.sh" poll) \
+    || fail 'initial poll failed'
+  ack_pending "$home"
+  # The interval elapses, so a PR-level reminder is pending.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T12:05:00Z "$ROOT/bin/fm-contributions.sh" poll >/dev/null \
+    || fail 'reminder poll failed'
+  with_home "$home" "$ROOT/bin/fm-contributions.sh" pending \
+    | jq -e 'any(.[]; .token | startswith("unanswered:pr:301:"))' >/dev/null \
+    || fail 'no PR reminder was pending to withdraw'
+  # Turning the interval off withdraws that reminder on the next poll instead of
+  # leaving it pending forever while the comment stays unanswered.
+  with_home "$home" env FM_CONTRIBUTIONS_NOW=2026-09-16T12:10:00Z FM_CONTRIBUTIONS_RERAISE_INTERVAL=off \
+    "$ROOT/bin/fm-contributions.sh" poll >/dev/null || fail 'poll with the interval off failed'
+  out=$(with_home "$home" "$ROOT/bin/fm-contributions.sh" pending) || fail 'pending failed'
+  [ -z "$(printf '%s' "$out" | jq -c '.[]')" ] \
+    || fail "disabling the interval left a reminder pending: $out"
+  pass 'disabling the re-raise interval withdraws an already pending PR reminder'
+}
+
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   failures=0
-  for test_name in test_reraise_after_ack test_clear_on_our_reply test_clear_on_no_action_verdict test_no_reraise_when_we_spoke_last test_clear_on_our_push test_ack_restarts_snooze test_reraise_is_opt_in test_reraise_interval_configurable test_reminder_waits_full_interval_not_every_poll test_push_does_not_clear_subsequent_comment test_ack_matches_exact_thread_key; do
+  for test_name in test_disabling_interval_withdraws_pending_pr_reminder test_reraise_after_ack test_clear_on_our_reply test_clear_on_no_action_verdict test_no_reraise_when_we_spoke_last test_clear_on_our_push test_ack_restarts_snooze test_reraise_is_opt_in test_reraise_interval_configurable test_reminder_waits_full_interval_not_every_poll test_push_does_not_clear_subsequent_comment test_ack_matches_exact_thread_key test_excluded_bot_does_not_cause_unanswered_wake test_push_after_comment_clears_via_forge_commit_time test_ack_of_source_comment_records_ack test_old_pr_reminder_ack_does_not_snooze_newer_comment test_thread_reminders_do_not_delay_pr_reminder test_due_thread_reminder_does_not_suppress_pr_reminder test_tracked_review_pr_reminder_uses_own_interval test_review_bot_pr_reminder_keeps_review_bot_flag; do
     ( "$test_name" ) || failures=$((failures + 1))
   done
   [ "$failures" -eq 0 ] || exit 1

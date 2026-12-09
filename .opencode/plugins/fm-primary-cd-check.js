@@ -48,6 +48,7 @@ async function resolveRoot(anchor) {
 }
 
 export const FmPrimaryCdCheck = async ({ directory, worktree }) => {
+  if (process.env.FM_TASK_ID) return {};
   const root = worktree ? (() => {
     try {
       return realpathSync(worktree);
@@ -95,6 +96,7 @@ export default {
   id: "fm.primary.cd-check",
   server: FmPrimaryCdCheck,
   setup(ctx) {
+    if (process.env.FM_TASK_ID) return;
     installCdCheck(ctx);
   },
 };

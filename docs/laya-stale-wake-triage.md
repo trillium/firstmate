@@ -35,8 +35,9 @@ Absorbed repeats are written to the triage debug log as `absorbed stale (repeat 
 
 Phase 0 is not configurable; it is the standing behavior of the stale path.
 The captain-call bound keeps precedence, because its declaration carries the call's lifecycle identity and must keep alarming a re-held task.
+In a home that opts into `config/finished-parked-stale-bound` (`docs/configuration.md` owns it), that bound is consulted before Phase 0, and any record it does not bound - including a `done` or `failed` record it refuses - is still bounded by Phase 0; the bound's own absorbs are logged with the `finished-parked` rule.
 
-Verification: `tests/fm-watch-triage.test.sh`, `test_surfaced_terminal_status_repeat_absorbed_then_resurfaced`, exercises the first sight, the absorbed churn, the elapsed-window re-alarm, and the alarm after an append, for a delivery, a blocker, and an open decision.
+Verification: `tests/fm-watch-triage-pause.test.sh`, `test_surfaced_terminal_status_repeat_absorbed_then_resurfaced`, exercises the first sight, the absorbed churn, the elapsed-window re-alarm, and the alarm after an append, for a delivery, a blocker, and an open decision.
 `test_stale_churn_without_a_captain_call_still_alarms` keeps the non-terminal worker-line case alarming on every new hash.
 
 ## Phase 1: decision log and labels (built)
@@ -51,6 +52,7 @@ Every stale verdict the watcher reaches writes one `decision` row naming the rul
 | --- | --- |
 | `provably-working` | terminal stale absorbed because the crew is provably working |
 | `captain-call-bound` | terminal stale absorbed under an open captain call |
+| `finished-parked` | terminal stale absorbed by the opt-in finished-and-parked bound |
 | `terminal-repeat` | terminal stale absorbed by Phase 0 |
 | `terminal-surface` | terminal stale surfaced |
 | `nonterminal-declared-wait` | non-terminal stale under a declared `paused:` wait |
