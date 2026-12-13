@@ -295,6 +295,50 @@ test_abort_keeps_the_lease_while_the_pane_is_present() {
   pass "an abort whose pane is still present keeps the lease and names it"
 }
 
+# A copy leased to a spawn but held by a live sibling task is refused, and the
+# refusal must leave that copy leased: the abort returns a clean lease once its
+# own new pane is gone, and a working sibling's copy is clean between edits.
+test_live_sibling_refusal_keeps_the_lease() {
+  local id=lease-live-sibling
+  abort_polytoken_spawn_into_live_sibling "$id"
+  [ "$LEASE_STATUS" -ne 0 ] || fail "spawn launched into a copy a live sibling holds"$'\n'"$LEASE_OUT"
+  assert_contains "$LEASE_OUT" "task other-task" "the refusal did not name the live sibling"
+  [ ! -e "$LEASE_DIR/home/state/$id.meta" ] || fail "refused spawn published task metadata"
+  # The pane closing is what arms the return of a clean lease.
+  assert_grep 'pane close' "$LEASE_DIR/fake/herdr-log" "the abort did not close its own new pane"$'\n'"$LEASE_OUT"
+  [ ! -e "$LEASE_DIR/fake/returned" ] || fail "the refusal returned a live sibling's copy to the pool"
+  assert_not_contains "$LEASE_OUT" "treehouse return --force" "the refusal told the operator to return a live sibling's copy"
+  pass "a refusal of a live sibling's copy keeps its lease after the new pane is gone"
+}
+
+# abort_polytoken_spawn_into_live_sibling <id>: a polytoken spawn whose lease
+# hands back a clean copy that another task records with a live tmux window,
+# in a session whose presentation lock lets Herdr close the new pane.
+abort_polytoken_spawn_into_live_sibling() {
+  local id=$1 dir
+  dir=$(make_lease_case "$id" polytoken)
+  : > "$dir/fake/session-lockable"
+  fm_write_meta "$dir/home/state/other-task.meta" \
+    "window=firstmate:fm-other-task" \
+    "worktree=$dir/slot" \
+    "kind=ship" "harness=codex" "mode=no-mistakes" "yolo=off"
+  cat > "$dir/fakebin/tmux" <<'SH'
+#!/usr/bin/env bash
+case "$*" in
+  *"#{pane_current_command}"*) printf 'claude\n' ;;
+  *) case "${1:-}" in
+       display-message) printf 'firstmate\n' ;;
+       list-windows) printf 'fm-other-task\n' ;;
+     esac ;;
+esac
+exit 0
+SH
+  chmod +x "$dir/fakebin/tmux"
+  LEASE_OUT=$(run_lease_spawn "$dir" "$id" --model zai/glm-5.3-flash --effort low)
+  LEASE_STATUS=$?
+  LEASE_DIR=$dir
+}
+
 test_delayed_worktree_entry() {
   local id=lease-delayed-cd dir out status
   dir=$(make_lease_case "$id")
@@ -534,5 +578,6 @@ test_rolled_back_spawn_after_launch_names_the_lease_it_keeps
 test_abort_returns_a_clean_lease_once_the_pane_is_gone
 test_abort_keeps_a_dirty_lease_once_the_pane_is_gone
 test_abort_keeps_the_lease_while_the_pane_is_present
+test_live_sibling_refusal_keeps_the_lease
 
 echo "# all fm-spawn-herdr-lease tests passed"

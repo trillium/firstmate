@@ -4932,8 +4932,11 @@ validate_spawn_worktree() { # <source> <inspect-target>
   wt_real=$(cd "$WT" 2>/dev/null && pwd -P) || wt_real=
   if [ -n "$wt_real" ] && owner=$(spawn_worktree_sibling_owner "$wt_real"); then
     # The live sibling owns this worktree and its terminal, so the abort trap
-    # must not close or remove either (Orca removes with --force).
+    # must not close or remove either (Orca removes with --force), nor return
+    # the lease on it (Herdr returns a clean copy once its new pane is gone,
+    # and a working sibling's copy can be clean between edits).
     ORCA_ABORT_CLEANUP=0
+    HERDR_LEASED=0
     echo "error: $source yielded $owner (resolved '$WT'); refusing to launch into a worktree held by a live sibling task; it belongs to that task, so do not return or remove it" >&2
     exit 1
   fi
