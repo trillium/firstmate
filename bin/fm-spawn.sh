@@ -4904,7 +4904,7 @@ spawn_endpoint_hint() {
 # positively alive endpoint vetoes, so a stale record never blocks a fresh slot.
 # The calling task's own record never counts against it (relaunch adopts it).
 spawn_worktree_sibling_owner() { # <wt-real>
-  local wt=$1 meta base raw owner target backend state
+  local wt=$1 meta base raw owner target state
   [ -d "${STATE:-}" ] || return 1
   for meta in "$STATE"/*.meta; do
     [ -e "$meta" ] || continue
@@ -4913,10 +4913,11 @@ spawn_worktree_sibling_owner() { # <wt-real>
     while IFS= read -r raw || [ -n "$raw" ]; do
       owner=$(real_path_or_raw "${raw#*=}")
       [ "$wt" = "$owner" ] || continue
-      target=$(grep '^window=' "$meta" 2>/dev/null | cut -d= -f2- | head -n 1)
+      # T3 Code and Orca record only the task label in window=; their adapters
+      # address the thread or terminal recorded beside it.
+      target=$(fm_backend_target_of_meta "$meta")
       [ -n "$target" ] || continue
-      backend=$(grep '^backend=' "$meta" 2>/dev/null | cut -d= -f2- | head -n 1)
-      state=$(fm_backend_agent_alive "${backend:-tmux}" "$target" 2>/dev/null || true)
+      state=$(fm_backend_agent_alive "$(fm_backend_of_meta "$meta")" "$target" 2>/dev/null || true)
       if [ "$state" = alive ]; then
         printf 'task %s (recorded in state/%s.meta)' "$base" "$base"
         return 0

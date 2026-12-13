@@ -11,6 +11,8 @@ set -u
 
 # shellcheck source=tests/lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+# shellcheck source=tests/t3-fake-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/t3-fake-lib.sh"
 
 SPAWN="$ROOT/bin/fm-spawn.sh"
 TMP_ROOT=$(fm_test_tmproot fm-spawn-worktree-ownership)
@@ -126,6 +128,47 @@ test_sibling_task_worktree_is_refused() {
   pass "a pane stably sitting in a live sibling task's worktree is refused"
 }
 
+# A live T3 Code sibling records only its task label in window=; the thread
+# its adapter probes is the one in t3_thread_id=. A probe of the label reads
+# the sibling as missing, which let a pane into the live sibling's worktree.
+test_live_t3_sibling_task_worktree_is_refused() {
+  local rec id out status other_wt
+  if ! command -v node >/dev/null 2>&1; then
+    echo "skip: node absent; the live T3 sibling case needs the fake T3 server"
+    return 0
+  fi
+  id=own-t3-sibling-z6
+  rec=$(make_ownership_case t3-sibling)
+  read_ownership_record "$rec"
+  stage_brief "$HOME_DIR" "$id"
+  other_wt="$TMP_ROOT/t3-sibling/other-wt"
+  fm_git_worktree "$PROJ_DIR" "$other_wt" "wt-t3-task"
+  t3_fake_start "$TMP_ROOT/t3-server"
+  t3_fake_case "$TMP_ROOT/t3-sibling/t3"
+  FM_T3_REPO="$PROJ_DIR" FM_T3_WT="$other_wt" t3_fake_set '
+w.projects = [{ id: "proj-1", title: "project", workspaceRoot: process.env.FM_T3_REPO, deletedAt: null }];
+w.threads = { "thread-t3-task": { threadId: "thread-t3-task", projectId: "proj-1", status: "running",
+  activeRunId: "run-1", archived: false, worktreePath: process.env.FM_T3_WT, pendingRequestCount: 0,
+  providerInstanceId: "claudeAgent", runtimeMode: "full-access", parentThreadId: null, items: [],
+  runs: [{ runId: "run-1", status: "running", requestedAt: "2026-12-01T00:00:00.000Z",
+    startedAt: "2026-12-01T00:00:00.000Z", completedAt: null }] } };'
+  t3_fake_credential "$HOME_DIR/config/t3code-token"
+  fm_write_meta "$HOME_DIR/state/t3-task.meta" \
+    "window=fm-t3-task" \
+    "endpoint_task_id=t3-task" \
+    "worktree=$other_wt" \
+    "backend=t3code" \
+    "t3_thread_id=thread-t3-task" \
+    "kind=ship" "harness=claude" "mode=no-mistakes" "yolo=off"
+
+  out=$(run_ownership_spawn "$id" "$other_wt"); status=$?
+  t3_fake_stop
+  [ "$status" -ne 0 ] || fail "spawn into a live T3 sibling task's worktree succeeded - expected refusal: $out"
+  assert_contains "$out" "task t3-task" "refusal did not name the owning T3 task"
+  [ ! -e "$HOME_DIR/state/$id.meta" ] || fail "refused spawn still published state/$id.meta"
+  pass "a pane stably sitting in a live T3 Code sibling task's worktree is refused"
+}
+
 # A STALE record must not veto a fresh allocation: the sibling's endpoint is
 # gone (a session restart freed the slot, the harness fixture reuses one fake
 # worktree), so the same path is accepted. Anything but a positively alive
@@ -187,6 +230,7 @@ test_own_recorded_worktree_is_accepted() {
 }
 
 test_sibling_task_worktree_is_refused
+test_live_t3_sibling_task_worktree_is_refused
 test_stale_task_record_does_not_veto
 test_fresh_worktree_is_accepted
 test_own_recorded_worktree_is_accepted
