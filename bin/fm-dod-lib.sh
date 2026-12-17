@@ -686,10 +686,10 @@ fm_dod_git_authority_line() {
 }
 
 # fm_dod_nm_lint_skip <pr-repo> - prints `lint` when the no-mistakes run's PR
-# base repository is kunchenguid/firstmate. Its shellcheck pass has no memory
+# base repository is kunchenguid/firstmate. Its ShellCheck pass has no memory
 # cap on macOS, which refuses ulimit -v, and one file has pushed a single
-# shellcheck past 10 GB; upstream CI lints the same tree in capped partitions.
-# Every other repository keeps lint.
+# ShellCheck run past 10 GB; upstream CI lints the same tree in capped
+# partitions. Every other repository keeps lint.
 fm_dod_nm_lint_skip() {
   case $(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]') in
     kunchenguid/firstmate | github.com/kunchenguid/firstmate) printf '%s\n' lint ;;
