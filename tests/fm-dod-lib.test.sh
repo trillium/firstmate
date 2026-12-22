@@ -834,12 +834,32 @@ test_external_review_done_with_backup_needs_the_copy() {
   pass "external review done with a backup: refused until HEAD is under refs/remotes/backup/backup/, then accepted"
 }
 
+# Intent: no-mistakes runs for kunchenguid/firstmate skip lint (its macOS shellcheck is
+# uncapped and has used over 10 GB); every other repository keeps lint.
+test_nm_skips_lint_only_for_upstream_firstmate() {
+  local out
+  out=$(fm_dod_block no-mistakes t1 fm/t1 none '' kunchenguid/firstmate auto trillium/firstmate)
+  assert_contains "$out" '--skip lint' "upstream firstmate run did not skip lint"
+  out=$(fm_dod_block no-mistakes t1 fm/t1 none '' '' auto Kunchenguid/Firstmate)
+  assert_contains "$out" '--skip lint' "origin-cased upstream firstmate run did not skip lint"
+  out=$(fm_dod_block no-mistakes t1 fm/t1 none '' '' auto trillium/firstmate)
+  case $out in *'--skip lint'*) fail "a fork-only firstmate run skipped lint" ;; esac
+  out=$(fm_dod_block no-mistakes t1 fm/t1 none '' '' auto someone/else)
+  case $out in *'--skip lint'*) fail "another repository skipped lint" ;; esac
+  out=$(fm_dod_block no-mistakes t1 fm/t1 none '' kunchenguid/firstmate manual trillium/firstmate)
+  assert_contains "$out" '--skip pr,ci,lint' "manual-PR upstream firstmate run did not skip lint"
+  out=$(fm_dod_block no-mistakes t1 fm/t1 none '' '' manual someone/else)
+  assert_contains "$out" '--skip pr,ci`' "manual-PR run for another repository lost its skip list"
+  pass "no-mistakes skips lint only for kunchenguid/firstmate"
+}
+
 test_external_forge_is_direct_pr_only
 test_external_rule_one_forbids_every_task_push
 test_external_dod_renders_the_adapter
 test_external_review_done_without_backup_is_accepted_on_the_url
 test_external_review_done_with_backup_needs_the_copy
 
+test_nm_skips_lint_only_for_upstream_firstmate
 test_worker_role_names_skill_and_fallback_file
 
 echo "all fm-dod-lib tests passed"

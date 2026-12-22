@@ -647,14 +647,15 @@ fm_dod_pr_repo() {
 # checks itself. Shaped like the gerrit block: skip flags, the shared driving
 # block, then what to do once the run passes. Callers are fm_dod_block only.
 fm_dod_manual_pr_block() {  # <branch> <forge-cli> <draft-check> <contract-suffix> <nm-base> <pr-base> [<pr-repo-rule> <repo-flag>]
-  local branch=$1 forge_cli=$2 draft_check=$3 suffix=$4 nm_base=$5 pr_base=$6 pr_repo_rule=${7:-} repo_flag=${8:-}
+  local branch=$1 forge_cli=$2 draft_check=$3 suffix=$4 nm_base=$5 pr_base=$6 pr_repo_rule=${7:-} repo_flag=${8:-} skip_lint=${9:-} skips=pr,ci lint_step=" \`lint\`,"
+  [ -z "$skip_lint" ] || { skips=pr,ci,lint; lint_step=; }
   cat <<EOF
 # Definition of done
 Delivery contract: mode=no-mistakes$suffix pr=manual
 Ship branch: $branch
 $(fm_dod_git_authority_line)
 This project's pull-request text is written by hand: the pipeline's \`pr\` step would rewrite the title and body you write on every validated push, so **no-mistakes runs here as a validation pass that pushes the branch**, and you then open the PR yourself.
-Pass \`--skip pr,ci\` on every \`no-mistakes axi run\` for this task, and skip nothing else: \`review\`, \`test\`, \`document\`, \`lint\`, and \`push\` still run, and \`ci\` has no pipeline-opened PR to watch.
+Pass \`--skip $skips\` on every \`no-mistakes axi run\` for this task, and skip nothing else: \`review\`, \`test\`, \`document\`,$lint_step and \`push\` still run, and \`ci\` has no pipeline-opened PR to watch.
 The task is complete only when committed on your branch.
 When you believe it is complete, append \`done [at=<epoch>]: {summary}\` to the status file and stop.
 Firstmate will then instruct you to run /no-mistakes to validate and push.
@@ -668,7 +669,7 @@ When the run's outcome is passed, passed-with-skips, or passed-with-override, wr
 1. Write the PR body to a file of your own under the scratch location rule 2 names, and verify it with \`head\` before using it. Match the title and body style of the project's recent merged PRs and its contribution guide, in plain English for a reviewer who lacks your context, with no direct address, and keep any issue reference the captain's intent names.
 2. Find the PR for your branch first (\`$forge_cli pr list --head <branch>$repo_flag\`). If one exists, update its title and body with \`$forge_cli pr edit <number> --title '<title>' --body-file <path>$repo_flag\`. Otherwise open it with \`$forge_cli pr create$repo_flag\` from the branch the run pushed, ready for review, not a draft$pr_base.${pr_repo_rule:+ $pr_repo_rule}
 3. Never post a comment or review on the PR or on any other thread, and never rely on the pipeline for the PR text: it is yours on every push.
-4. Wait for the PR's checks with \`$forge_cli pr checks <number>$repo_flag --watch\`, under the ten-minute command limit as the driving block bounds its waits, and run the same command again whenever it returns with checks still pending. \`$forge_cli pr checks\` exits 1 when the project reports no checks at all: that is not a failed check and needs no fix. If a check fails, commit the fix, drive a new run with the same \`--skip pr,ci\`, and update the PR text if the change affects it.
+4. Wait for the PR's checks with \`$forge_cli pr checks <number>$repo_flag --watch\`, under the ten-minute command limit as the driving block bounds its waits, and run the same command again whenever it returns with checks still pending. \`$forge_cli pr checks\` exits 1 when the project reports no checks at all: that is not a failed check and needs no fix. If a check fails, commit the fix, drive a new run with the same \`--skip $skips\`, and update the PR text if the change affects it.
 Then read the PR back from the forge and confirm it is not a draft $draft_check
 A draft cannot be merged, so a done report on one leaves the merge unasked.
 Then append \`done [at=<epoch>]: PR {url} checks green\` and stop. You are finished.
@@ -684,10 +685,21 @@ fm_dod_git_authority_line() {
   printf '%s\n' "This brief is the explicit orchestrator instruction to commit, push, and run the selected delivery path, and it overrides a project's default or conservative do-not-commit/do-not-push guidance; only a task-specific instruction in this brief not to push outranks it."
 }
 
+# fm_dod_nm_lint_skip <pr-repo> - prints `lint` when the no-mistakes run's PR
+# base repository is kunchenguid/firstmate. Its ShellCheck pass has no memory
+# cap on macOS, which refuses ulimit -v, and one file has pushed a single
+# ShellCheck run past 10 GB; upstream CI lints the same tree in capped
+# partitions. Every other repository keeps lint.
+fm_dod_nm_lint_skip() {
+  case $(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]') in
+    kunchenguid/firstmate | github.com/kunchenguid/firstmate) printf '%s\n' lint ;;
+  esac
+}
+
 fm_dod_block() {  # <mode> <task-id> [branch] [<forge>] [<base>] [<consent>] [<pr>] [<origin-repo>] [<closes>]
   local target_check=''
   local mode=$1 id=$2 forge=${4:-none} base=${5:-} consent=${6:-} pr=${7:-auto} origin_repo=${8:-} closes=${9:-}
-  local branch=${3:-fm/$id} pr_base='' nm_base='' nm_closes='' nm_closes_manual='' contract_closes='' pr_repo='' pr_repo_rule='' repo_flag='' base_q contract_forge='' contract_consent='' forge_cli=gh-axi draft_check adapter
+  local branch=${3:-fm/$id} pr_base='' nm_base='' nm_lint='' nm_closes='' nm_closes_manual='' contract_closes='' pr_repo='' pr_repo_rule='' repo_flag='' base_q contract_forge='' contract_consent='' forge_cli=gh-axi draft_check adapter
   # shellcheck disable=SC2016  # literal backticks in rendered prose must stay unexpanded
   local lo_track='Keep your branch a clean fast-forward onto the current default branch - if `main` has advanced, rebase onto it so the eventual merge stays a fast-forward.'
   # shellcheck disable=SC2016
@@ -734,6 +746,10 @@ Read the file list it prints before pushing, and push only after it exits clean.
       fi
       ;;
   esac
+  if [ -n "$(fm_dod_nm_lint_skip "$pr_repo")" ]; then
+    nm_lint="Pass \`--skip lint\` on every \`no-mistakes axi run\` that starts a run for this task: this repository's lint runs in upstream CI, and run here it can use over 10 GB of memory. Skip nothing else.
+"
+  fi
   if [ -n "$base" ]; then
     printf -v base_q '%q' "$base"
     lo_track="This task's base branch is \`$base\`, not the repository default: keep your branch a clean fast-forward onto it - if \`$base\` has advanced, rebase onto it so the eventual landing stays a fast-forward - and never rebase onto the default branch."
@@ -857,7 +873,7 @@ EOF
       if [ "$pr" = manual ]; then
         [ -z "$nm_base" ] || nm_base="This task's base branch is \`$base\`, not the repository default: pass \`--base-branch $base_q\` on every \`no-mistakes axi run\` that starts a run, so the pipeline rebases onto that branch, and open the PR against it with \`--base $base_q\`.
 "
-        fm_dod_manual_pr_block "$branch" "$forge_cli" "$draft_check" "$contract_forge$contract_consent$contract_closes" "$nm_base$nm_closes_manual" "$pr_base" "$pr_repo_rule" "$repo_flag"
+        fm_dod_manual_pr_block "$branch" "$forge_cli" "$draft_check" "$contract_forge$contract_consent$contract_closes" "$nm_base$nm_closes_manual" "$pr_base" "$pr_repo_rule" "$repo_flag" "$(fm_dod_nm_lint_skip "$pr_repo")"
         return
       fi
       cat <<EOF
@@ -869,7 +885,7 @@ The task is complete only when committed on your branch.
 When you believe it is complete, append \`done [at=<epoch>]: {summary}\` to the status file and stop.
 Firstmate will then instruct you to run /no-mistakes to validate and ship a PR.
 That first \`done:\` is the handoff that starts the pipeline, which owns the push; it is not a request to push from this copy.
-${nm_base}${nm_closes}
+${nm_base}${nm_closes}${nm_lint}
 EOF
       fm_nm_driving_block "$forge"
       cat <<EOF
