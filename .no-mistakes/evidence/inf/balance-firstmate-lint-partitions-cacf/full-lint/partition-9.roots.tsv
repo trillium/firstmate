@@ -1,0 +1,99 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	9of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	3	bin/fm-gate-refuse-lib.sh	1	full	1798006500335
+begin	1	bin/fm-cd-pretool-check.sh	0	full	1798006500335
+end	3	bin/fm-gate-refuse-lib.sh	1	full	1798006500335	1798006500483	148	0	ok	unavailable	1
+begin	4	bin/fm-hc-lab.sh	1	full	1798006500485
+end	1	bin/fm-cd-pretool-check.sh	0	full	1798006500335	1798006500719	384	0	ok	unavailable	1
+begin	2	bin/fm-control.sh	0	full	1798006501044
+end	4	bin/fm-hc-lab.sh	1	full	1798006500485	1798006501557	1072	0	ok	unavailable	1
+begin	5	bin/fm-home-seed.sh	1	full	1798006501558
+end	5	bin/fm-home-seed.sh	1	full	1798006501558	1798006515321	13763	0	ok	unavailable	1
+begin	6	bin/fm-lease-lib.sh	1	full	1798006515324
+end	6	bin/fm-lease-lib.sh	1	full	1798006515324	1798006515880	556	0	ok	unavailable	1
+begin	7	bin/fm-merge-local.sh	1	full	1798006515883
+end	2	bin/fm-control.sh	0	full	1798006501044	1798006532730	31686	0	ok	unavailable	1
+begin	8	bin/fm-omp-process-lib.sh	0	full	1798006532733
+end	8	bin/fm-omp-process-lib.sh	0	full	1798006532733	1798006532858	125	0	ok	unavailable	1
+begin	10	bin/fm-remote-home-seed.sh	0	full	1798006532860
+end	10	bin/fm-remote-home-seed.sh	0	full	1798006532860	1798006546221	13361	0	ok	unavailable	1
+begin	13	bin/fm-secondmate-charter-lib.sh	0	full	1798006546224
+end	13	bin/fm-secondmate-charter-lib.sh	0	full	1798006546224	1798006546349	125	0	ok	unavailable	1
+begin	14	bin/fm-secondmate-report.sh	0	full	1798006546351
+end	7	bin/fm-merge-local.sh	1	full	1798006515883	1798006552333	36450	0	ok	unavailable	1
+begin	9	bin/fm-procevent-lavish.sh	1	full	1798006552373
+end	9	bin/fm-procevent-lavish.sh	1	full	1798006552373	1798006575414	23041	0	ok	unavailable	1
+begin	11	bin/fm-remote-inherit-push.sh	1	full	1798006575420
+end	11	bin/fm-remote-inherit-push.sh	1	full	1798006575420	1798006578073	2653	0	ok	unavailable	1
+begin	12	bin/fm-remote-secondmate-relaunch.sh	1	full	1798006578075
+end	12	bin/fm-remote-secondmate-relaunch.sh	1	full	1798006578075	1798006595454	17379	0	ok	unavailable	1
+begin	15	bin/fm-secondmate-restart-lib.sh	1	full	1798006595458
+end	15	bin/fm-secondmate-restart-lib.sh	1	full	1798006595458	1798006597341	1883	0	ok	unavailable	1
+begin	21	bin/backends/t3code.sh	1	full	1798006597343
+end	21	bin/backends/t3code.sh	1	full	1798006597343	1798006599264	1921	0	ok	unavailable	1
+begin	22	tests/fm-afk-pi-herdr-return-e2e.test.sh	1	full	1798006599267
+end	22	tests/fm-afk-pi-herdr-return-e2e.test.sh	1	full	1798006599267	1798006600790	1523	0	ok	unavailable	1
+begin	23	tests/fm-composer-ghost.test.sh	1	full	1798006600802
+end	23	tests/fm-composer-ghost.test.sh	1	full	1798006600802	1798006602258	1456	0	ok	unavailable	1
+begin	26	tests/fm-git-push-guard.test.sh	1	full	1798006602262
+end	26	tests/fm-git-push-guard.test.sh	1	full	1798006602262	1798006604326	2064	0	ok	unavailable	1
+begin	27	tests/fm-herdr-session-cleanup.test.sh	1	full	1798006604341
+end	27	tests/fm-herdr-session-cleanup.test.sh	1	full	1798006604341	1798006605675	1334	0	ok	unavailable	1
+begin	29	tests/fm-peek-remote.test.sh	1	full	1798006605686
+end	29	tests/fm-peek-remote.test.sh	1	full	1798006605686	1798006606673	987	0	ok	unavailable	1
+begin	34	tests/fm-spawn-worktree-settle.test.sh	1	full	1798006606751
+end	34	tests/fm-spawn-worktree-settle.test.sh	1	full	1798006606751	1798006608087	1336	0	ok	unavailable	1
+begin	37	tests/fm-watcher-lock.test.sh	1	full	1798006608089
+end	37	tests/fm-watcher-lock.test.sh	1	full	1798006608089	1798006612458	4369	0	ok	unavailable	1
+begin	39	tests/fm-x-mode.test.sh	1	full	1798006612467
+end	39	tests/fm-x-mode.test.sh	1	full	1798006612467	1798006616873	4406	0	ok	unavailable	1
+begin	40	tests/hc-test-safety.sh	1	full	1798006616877
+end	40	tests/hc-test-safety.sh	1	full	1798006616877	1798006617093	216	0	ok	unavailable	1
+begin	41	tests/tern-test-safety.sh	1	full	1798006617097
+end	41	tests/tern-test-safety.sh	1	full	1798006617097	1798006617290	193	0	ok	unavailable	1
+end	14	bin/fm-secondmate-report.sh	0	full	1798006546351	1798006635399	89048	0	ok	unavailable	1
+begin	16	bin/fm-session-lock-lib.sh	0	full	1798006635402
+end	16	bin/fm-session-lock-lib.sh	0	full	1798006635402	1798006636578	1176	0	ok	unavailable	1
+begin	17	bin/fm-sessionstart-run.sh	0	full	1798006636582
+end	17	bin/fm-sessionstart-run.sh	0	full	1798006636582	1798006638144	1562	0	ok	unavailable	1
+begin	18	bin/fm-stow-cascade.sh	0	full	1798006638148
+end	18	bin/fm-stow-cascade.sh	0	full	1798006638148	1798006640854	2706	0	ok	unavailable	1
+begin	19	bin/fm-timeout-lib.sh	0	full	1798006640856
+end	19	bin/fm-timeout-lib.sh	0	full	1798006640856	1798006641069	213	0	ok	unavailable	1
+begin	20	bin/fm-watch-doorbell.sh	0	full	1798006641071
+end	20	bin/fm-watch-doorbell.sh	0	full	1798006641071	1798006641329	258	0	ok	unavailable	1
+begin	24	tests/fm-cortex-harness.test.sh	0	full	1798006641343
+end	24	tests/fm-cortex-harness.test.sh	0	full	1798006641343	1798006648749	7406	0	ok	unavailable	1
+begin	25	tests/fm-forge-detect.test.sh	0	full	1798006648753
+end	25	tests/fm-forge-detect.test.sh	0	full	1798006648753	1798006649839	1086	0	ok	unavailable	1
+begin	28	tests/fm-herdr-submit-confirm-live-e2e.test.sh	0	full	1798006649842
+end	28	tests/fm-herdr-submit-confirm-live-e2e.test.sh	0	full	1798006649842	1798006651489	1647	0	ok	unavailable	1
+begin	30	tests/fm-procevent.test.sh	0	full	1798006651492
+end	30	tests/fm-procevent.test.sh	0	full	1798006651492	1798006690605	39113	0	ok	unavailable	1
+begin	31	tests/fm-quota-choose.test.sh	0	full	1798006690609
+end	31	tests/fm-quota-choose.test.sh	0	full	1798006690609	1798006691078	469	0	ok	unavailable	1
+begin	32	tests/fm-remote-delta-read.test.sh	0	full	1798006691081
+end	32	tests/fm-remote-delta-read.test.sh	0	full	1798006691081	1798006692187	1106	0	ok	unavailable	1
+begin	33	tests/fm-send-inbox-doorbell-live-e2e.test.sh	0	full	1798006692190
+end	33	tests/fm-send-inbox-doorbell-live-e2e.test.sh	0	full	1798006692190	1798006693295	1105	0	ok	unavailable	1
+begin	35	tests/fm-task-delivery.test.sh	0	full	1798006693298
+end	35	tests/fm-task-delivery.test.sh	0	full	1798006693298	1798006695783	2485	0	ok	unavailable	1
+begin	36	tests/fm-tmux-submit-busy.test.sh	0	full	1798006695785
+end	36	tests/fm-tmux-submit-busy.test.sh	0	full	1798006695785	1798006696881	1096	0	ok	unavailable	1
+begin	38	tests/fm-worker-account.test.sh	0	full	1798006696886
+end	38	tests/fm-worker-account.test.sh	0	full	1798006696886	1798006698514	1628	0	ok	unavailable	1
+meta	roots_begun	41
+meta	roots_completed	41
+meta	roots_unfinished	0
+meta	result_exit	0

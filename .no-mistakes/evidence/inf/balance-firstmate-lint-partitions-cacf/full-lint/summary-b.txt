@@ -1,0 +1,7 @@
+partition 15 rc=0 wall_s=164
+partition 14 rc=0 wall_s=232
+partition 16 rc=0 wall_s=237
+partition 13 rc=0 wall_s=249
+partition 11 rc=0 wall_s=210
+partition 12 rc=0 wall_s=304
+DONE

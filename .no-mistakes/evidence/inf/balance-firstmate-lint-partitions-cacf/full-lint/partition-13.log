@@ -1,0 +1,8 @@
+fm-lint.sh: ShellCheck 0.11.0 (pinned 0.11.0)
+fm-lint.sh: full ShellCheck extended analysis enabled
+fm-lint: begin bin/fm-branch-outcome.sh (shard 1, full mode)
+fm-lint: begin bin/fm-approval-failover.sh (shard 0, full mode)
+fm-lint: end bin/fm-approval-failover.sh reason=ok rc=0 duration_ms=15393 rss_kib=unavailable
+fm-lint: begin bin/fm-guard.sh (shard 0, full mode)
+fm-lint: end bin/fm-branch-outcome.sh reason=ok rc=0 duration_ms=17954 rss_kib=unavailable
+fm-lint: begin bin/fm-captain-hold.sh (shard 1, full mode)

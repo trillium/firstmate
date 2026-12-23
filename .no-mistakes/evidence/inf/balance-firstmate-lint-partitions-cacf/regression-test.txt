@@ -1,0 +1,8 @@
+== new test against TARGET bin/fm-lint.sh ==
+ok - lint partitions weigh each root by the files it sources
+rc=0
+== same test against BASE (byte-only) bin/fm-lint.sh ==
+not ok - both users of the large library share a partition:
+bin/fm-lint.sh
+bin/plain-a.sh
+rc=1

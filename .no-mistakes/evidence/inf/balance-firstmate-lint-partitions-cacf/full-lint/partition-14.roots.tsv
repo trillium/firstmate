@@ -1,0 +1,99 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	14of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	3	bin/fm-claude-stop-autoarm.sh	0	full	1798006550309
+begin	1	bin/fm-agy-rewake.sh	1	full	1798006550318
+end	3	bin/fm-claude-stop-autoarm.sh	0	full	1798006550309	1798006570849	20540	0	ok	unavailable	1
+begin	6	bin/fm-decision-hold.sh	0	full	1798006570854
+end	1	bin/fm-agy-rewake.sh	1	full	1798006550318	1798006571068	20750	0	ok	unavailable	1
+begin	2	bin/fm-check-lib.sh	1	full	1798006571071
+end	2	bin/fm-check-lib.sh	1	full	1798006571071	1798006571253	182	0	ok	unavailable	1
+end	6	bin/fm-decision-hold.sh	0	full	1798006570854	1798006571258	404	0	ok	unavailable	1
+begin	4	bin/fm-credential-source-lib.sh	1	full	1798006571259
+begin	7	bin/fm-env-lib.sh	0	full	1798006571260
+end	7	bin/fm-env-lib.sh	0	full	1798006571260	1798006571398	138	0	ok	unavailable	1
+begin	10	bin/fm-marker-lib.sh	0	full	1798006571403
+end	4	bin/fm-credential-source-lib.sh	1	full	1798006571259	1798006571536	277	0	ok	unavailable	1
+begin	5	bin/fm-cursor-lib.sh	1	full	1798006571539
+end	10	bin/fm-marker-lib.sh	0	full	1798006571403	1798006571864	461	0	ok	unavailable	1
+begin	11	bin/fm-pipeline-spend.sh	0	full	1798006571867
+end	5	bin/fm-cursor-lib.sh	1	full	1798006571539	1798006572025	486	0	ok	unavailable	1
+begin	8	bin/fm-harness.sh	1	full	1798006572027
+end	8	bin/fm-harness.sh	1	full	1798006572027	1798006573070	1043	0	ok	unavailable	1
+begin	9	bin/fm-inactive-reconcile.sh	1	full	1798006573073
+end	11	bin/fm-pipeline-spend.sh	0	full	1798006571867	1798006574794	2927	0	ok	unavailable	1
+begin	12	bin/fm-polytoken-lib.sh	0	full	1798006574798
+end	12	bin/fm-polytoken-lib.sh	0	full	1798006574798	1798006575354	556	0	ok	unavailable	1
+begin	14	bin/fm-remote-file.sh	0	full	1798006575376
+end	14	bin/fm-remote-file.sh	0	full	1798006575376	1798006590932	15556	0	ok	unavailable	1
+begin	16	bin/fm-supervise-daemon.sh	0	full	1798006590935
+end	16	bin/fm-supervise-daemon.sh	0	full	1798006590935	1798006673387	82452	0	ok	unavailable	1
+begin	17	bin/fm-supervision-host.sh	0	full	1798006673390
+end	9	bin/fm-inactive-reconcile.sh	1	full	1798006573073	1798006675641	102568	0	ok	unavailable	1
+begin	13	bin/fm-project-capacity-lib.sh	1	full	1798006675644
+end	13	bin/fm-project-capacity-lib.sh	1	full	1798006675644	1798006675840	196	0	ok	unavailable	1
+begin	15	bin/fm-remote-job-reap-orphans.sh	1	full	1798006675843
+end	15	bin/fm-remote-job-reap-orphans.sh	1	full	1798006675843	1798006677614	1771	0	ok	unavailable	1
+begin	19	tests/fm-backend-herdr-presentation-e2e.test.sh	1	full	1798006677616
+end	19	tests/fm-backend-herdr-presentation-e2e.test.sh	1	full	1798006677616	1798006681317	3701	0	ok	unavailable	1
+begin	22	tests/fm-capacity.test.sh	1	full	1798006681322
+end	22	tests/fm-capacity.test.sh	1	full	1798006681322	1798006682873	1551	0	ok	unavailable	1
+begin	23	tests/fm-codex-hook-layer-live-e2e.test.sh	1	full	1798006682876
+end	23	tests/fm-codex-hook-layer-live-e2e.test.sh	1	full	1798006682876	1798006684024	1148	0	ok	unavailable	1
+begin	24	tests/fm-contributions.test.sh	1	full	1798006684026
+end	24	tests/fm-contributions.test.sh	1	full	1798006684026	1798006688431	4405	0	ok	unavailable	1
+begin	25	tests/fm-cortex-signals-live-e2e.test.sh	1	full	1798006688435
+end	25	tests/fm-cortex-signals-live-e2e.test.sh	1	full	1798006688435	1798006694118	5683	0	ok	unavailable	1
+begin	27	tests/fm-herdr-groups.test.sh	1	full	1798006694127
+end	27	tests/fm-herdr-groups.test.sh	1	full	1798006694127	1798006695203	1076	0	ok	unavailable	1
+begin	29	tests/fm-pi-bash-timeout.test.sh	1	full	1798006695206
+end	29	tests/fm-pi-bash-timeout.test.sh	1	full	1798006695206	1798006695912	706	0	ok	unavailable	1
+begin	30	tests/fm-pi-primary-types.test.sh	1	full	1798006695914
+end	30	tests/fm-pi-primary-types.test.sh	1	full	1798006695914	1798006696035	121	0	ok	unavailable	1
+begin	32	tests/fm-procevent-extension-errors.test.sh	1	full	1798006696038
+end	32	tests/fm-procevent-extension-errors.test.sh	1	full	1798006696038	1798006696135	97	0	ok	unavailable	1
+begin	33	tests/fm-remote-reply.test.sh	1	full	1798006696138
+end	17	bin/fm-supervision-host.sh	0	full	1798006673390	1798006701269	27879	0	ok	unavailable	1
+begin	18	bin/backends/zellij.sh	0	full	1798006701273
+end	18	bin/backends/zellij.sh	0	full	1798006701273	1798006703976	2703	0	ok	unavailable	1
+begin	20	tests/fm-backend-rex-composer-live-e2e.test.sh	0	full	1798006703978
+end	20	tests/fm-backend-rex-composer-live-e2e.test.sh	0	full	1798006703978	1798006704941	963	0	ok	unavailable	1
+begin	21	tests/fm-bearings-snapshot.test.sh	0	full	1798006704943
+end	21	tests/fm-bearings-snapshot.test.sh	0	full	1798006704943	1798006709512	4569	0	ok	unavailable	1
+begin	26	tests/fm-gate-refuse.test.sh	0	full	1798006709515
+end	26	tests/fm-gate-refuse.test.sh	0	full	1798006709515	1798006711048	1533	0	ok	unavailable	1
+begin	28	tests/fm-opencode-abs-cwd-rail-live-e2e.test.sh	0	full	1798006711057
+end	28	tests/fm-opencode-abs-cwd-rail-live-e2e.test.sh	0	full	1798006711057	1798006712040	983	0	ok	unavailable	1
+begin	31	tests/fm-pr-follow-live-e2e.test.sh	0	full	1798006712043
+end	31	tests/fm-pr-follow-live-e2e.test.sh	0	full	1798006712043	1798006713322	1279	0	ok	unavailable	1
+begin	34	tests/fm-remote-transport-lanes.test.sh	0	full	1798006713324
+end	34	tests/fm-remote-transport-lanes.test.sh	0	full	1798006713324	1798006716790	3466	0	ok	unavailable	1
+begin	36	tests/fm-secondmate-lifecycle-e2e.test.sh	0	full	1798006716794
+end	36	tests/fm-secondmate-lifecycle-e2e.test.sh	0	full	1798006716794	1798006717922	1128	0	ok	unavailable	1
+begin	37	tests/fm-stow-guard.test.sh	0	full	1798006717924
+end	37	tests/fm-stow-guard.test.sh	0	full	1798006717924	1798006719267	1343	0	ok	unavailable	1
+begin	40	tests/fm-watch-checkpoint.test.sh	0	full	1798006719270
+end	40	tests/fm-watch-checkpoint.test.sh	0	full	1798006719270	1798006720512	1242	0	ok	unavailable	1
+begin	41	tests/herdr-client-pair-fixture.sh	0	full	1798006720514
+end	41	tests/herdr-client-pair-fixture.sh	0	full	1798006720514	1798006720629	115	0	ok	unavailable	1
+end	33	tests/fm-remote-reply.test.sh	1	full	1798006696138	1798006758421	62283	0	ok	unavailable	1
+begin	35	tests/fm-rovo-harness.test.sh	1	full	1798006758426
+end	35	tests/fm-rovo-harness.test.sh	1	full	1798006758426	1798006767683	9257	0	ok	unavailable	1
+begin	38	tests/fm-subagent-pretool-check.test.sh	1	full	1798006767686
+end	38	tests/fm-subagent-pretool-check.test.sh	1	full	1798006767686	1798006769334	1648	0	ok	unavailable	1
+begin	39	tests/fm-task-inbox.test.sh	1	full	1798006769336
+end	39	tests/fm-task-inbox.test.sh	1	full	1798006769336	1798006772199	2863	0	ok	unavailable	1
+meta	roots_begun	41
+meta	roots_completed	41
+meta	roots_unfinished	0
+meta	result_exit	0

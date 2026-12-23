@@ -1,0 +1,88 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	7of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	1	bin/fm-abacusai-exec.sh	0	full	1798006355573
+begin	2	bin/fm-hc-ci-cleanup.sh	1	full	1798006355574
+end	1	bin/fm-abacusai-exec.sh	0	full	1798006355573	1798006355722	149	0	ok	unavailable	1
+begin	5	bin/fm-lint.sh	0	full	1798006355725
+end	2	bin/fm-hc-ci-cleanup.sh	1	full	1798006355574	1798006355775	201	0	ok	unavailable	1
+begin	3	bin/fm-install-actionlint.sh	1	full	1798006355777
+end	3	bin/fm-install-actionlint.sh	1	full	1798006355777	1798006355904	127	0	ok	unavailable	1
+begin	4	bin/fm-jev-mem-guard.sh	1	full	1798006355908
+end	4	bin/fm-jev-mem-guard.sh	1	full	1798006355908	1798006356033	125	0	ok	unavailable	1
+begin	9	bin/fm-review-check.sh	1	full	1798006356035
+end	5	bin/fm-lint.sh	0	full	1798006355725	1798006357664	1939	0	ok	unavailable	1
+begin	6	bin/fm-procevent-lib.sh	0	full	1798006357666
+end	6	bin/fm-procevent-lib.sh	0	full	1798006357666	1798006358890	1224	0	ok	unavailable	1
+begin	7	bin/fm-remote-entrypoint.sh	0	full	1798006358892
+end	7	bin/fm-remote-entrypoint.sh	0	full	1798006358892	1798006361060	2168	0	ok	unavailable	1
+begin	8	bin/fm-remote-inherit.sh	0	full	1798006361064
+end	8	bin/fm-remote-inherit.sh	0	full	1798006361064	1798006374571	13507	0	ok	unavailable	1
+begin	10	bin/fm-secondmate-reconcile.sh	0	full	1798006374574
+end	10	bin/fm-secondmate-reconcile.sh	0	full	1798006374574	1798006386964	12390	0	ok	unavailable	1
+begin	15	bin/fm-supervision-lib.sh	0	full	1798006386967
+end	15	bin/fm-supervision-lib.sh	0	full	1798006386967	1798006387092	125	0	ok	unavailable	1
+begin	17	bin/fm-tasks-axi-lib.sh	0	full	1798006387094
+end	17	bin/fm-tasks-axi-lib.sh	0	full	1798006387094	1798006387291	197	0	ok	unavailable	1
+begin	19	bin/backends/cmux.sh	0	full	1798006387293
+end	9	bin/fm-review-check.sh	1	full	1798006356035	1798006388995	32960	0	ok	unavailable	1
+begin	11	bin/fm-startup-growth-check.sh	1	full	1798006388997
+end	19	bin/backends/cmux.sh	0	full	1798006387293	1798006389145	1852	0	ok	unavailable	1
+begin	21	tests/fm-backend-hc-smoke.test.sh	0	full	1798006389148
+end	21	tests/fm-backend-hc-smoke.test.sh	0	full	1798006389148	1798006389967	819	0	ok	unavailable	1
+begin	25	tests/fm-daemon.test.sh	0	full	1798006389969
+end	11	bin/fm-startup-growth-check.sh	1	full	1798006388997	1798006391338	2341	0	ok	unavailable	1
+begin	12	bin/fm-subagent-pretool-check.sh	1	full	1798006391341
+end	12	bin/fm-subagent-pretool-check.sh	1	full	1798006391341	1798006391513	172	0	ok	unavailable	1
+begin	13	bin/fm-supervision-engine-lib.sh	1	full	1798006391515
+end	13	bin/fm-supervision-engine-lib.sh	1	full	1798006391515	1798006391865	350	0	ok	unavailable	1
+begin	14	bin/fm-supervision-handoff.sh	1	full	1798006391869
+end	14	bin/fm-supervision-handoff.sh	1	full	1798006391869	1798006409310	17441	0	ok	unavailable	1
+begin	16	bin/fm-task-inbox-lib.sh	1	full	1798006409312
+end	16	bin/fm-task-inbox-lib.sh	1	full	1798006409312	1798006409699	387	0	ok	unavailable	1
+begin	18	bin/fm-wake-grant.sh	1	full	1798006409702
+end	18	bin/fm-wake-grant.sh	1	full	1798006409702	1798006421034	11332	0	ok	unavailable	1
+begin	20	tests/fm-ask-freshness.test.sh	1	full	1798006421037
+end	20	tests/fm-ask-freshness.test.sh	1	full	1798006421037	1798006422197	1160	0	ok	unavailable	1
+begin	22	tests/fm-classify-corr-token.test.sh	1	full	1798006422200
+end	22	tests/fm-classify-corr-token.test.sh	1	full	1798006422200	1798006431865	9665	0	ok	unavailable	1
+begin	23	tests/fm-composer-lib.test.sh	1	full	1798006431868
+end	23	tests/fm-composer-lib.test.sh	1	full	1798006431868	1798006434066	2198	0	ok	unavailable	1
+begin	24	tests/fm-control-herdr-smoke.test.sh	1	full	1798006434068
+end	24	tests/fm-control-herdr-smoke.test.sh	1	full	1798006434068	1798006435074	1006	0	ok	unavailable	1
+begin	28	tests/fm-harness-adapter-instructions-live-e2e.test.sh	1	full	1798006435076
+end	28	tests/fm-harness-adapter-instructions-live-e2e.test.sh	1	full	1798006435076	1798006436167	1091	0	ok	unavailable	1
+begin	29	tests/fm-kiro-signals-live-e2e.test.sh	1	full	1798006436170
+end	29	tests/fm-kiro-signals-live-e2e.test.sh	1	full	1798006436170	1798006437383	1213	0	ok	unavailable	1
+begin	30	tests/fm-merge-local.test.sh	1	full	1798006437386
+end	30	tests/fm-merge-local.test.sh	1	full	1798006437386	1798006505142	67756	0	ok	unavailable	1
+begin	33	tests/fm-pi-worker-stream-live-e2e.test.sh	1	full	1798006505146
+end	33	tests/fm-pi-worker-stream-live-e2e.test.sh	1	full	1798006505146	1798006507041	1895	0	ok	unavailable	1
+begin	34	tests/fm-project-capacity.test.sh	1	full	1798006507043
+end	34	tests/fm-project-capacity.test.sh	1	full	1798006507043	1798006508392	1349	0	ok	unavailable	1
+begin	35	tests/fm-public-followup.test.sh	1	full	1798006508395
+end	35	tests/fm-public-followup.test.sh	1	full	1798006508395	1798006539267	30872	0	ok	unavailable	1
+begin	40	tests/fm-test-linux.test.sh	1	full	1798006539270
+end	40	tests/fm-test-linux.test.sh	1	full	1798006539270	1798006540080	810	0	ok	unavailable	1
+end	25	tests/fm-daemon.test.sh	0	full	1798006389969	1798006965828	575859	0	ok	unavailable	1
+begin	26	tests/fm-extension-binding.test.sh	0	full	1798006965831
+end	26	tests/fm-extension-binding.test.sh	0	full	1798006965831	1798006974556	8725	0	ok	unavailable	1
+begin	27	tests/fm-fleet-snapshot-contribution-input.test.sh	0	full	1798006974558
+end	27	tests/fm-fleet-snapshot-contribution-input.test.sh	0	full	1798006974558	1798006975288	730	0	ok	unavailable	1
+begin	31	tests/fm-park.test.sh	0	full	1798006975290
+end	31	tests/fm-park.test.sh	0	full	1798006975290	1798007008394	33104	0	ok	unavailable	1
+begin	32	tests/fm-pi-branch-extension.test.sh	0	full	1798007008396
+end	32	tests/fm-pi-branch-extension.test.sh	0	full	1798007008396	1798007010084	1688	0	ok	unavailable	1
+begin	36	tests/fm-remote-doctor.test.sh	0	full	1798007010086
+end	36	tests/fm-remote-doctor.test.sh	0	full	1798007010086	1798007012128	2042	0	ok	unavailable	1
+begin	37	tests/fm-review-diff.test.sh	0	full	1798007012131

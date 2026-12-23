@@ -1,0 +1,95 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	4of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	2	bin/fm-herdr-lab.sh	1	full	1798005922582
+begin	1	bin/fm-backlog-receive.sh	0	full	1798005922579
+end	2	bin/fm-herdr-lab.sh	1	full	1798005922582	1798005924678	2096	0	ok	unavailable	1
+begin	3	bin/fm-kimi-turnend-hook.sh	1	full	1798005924703
+end	3	bin/fm-kimi-turnend-hook.sh	1	full	1798005924703	1798005925275	572	0	ok	unavailable	1
+begin	4	bin/fm-landed-lib.sh	1	full	1798005925288
+end	4	bin/fm-landed-lib.sh	1	full	1798005925288	1798005925690	402	0	ok	unavailable	1
+begin	5	bin/fm-lease.sh	1	full	1798005925697
+end	1	bin/fm-backlog-receive.sh	0	full	1798005922579	1798005952652	30073	0	ok	unavailable	1
+begin	6	bin/fm-pr-follow.sh	0	full	1798005952657
+end	5	bin/fm-lease.sh	1	full	1798005925697	1798005954589	28892	0	ok	unavailable	1
+begin	7	bin/fm-procevent-quota.sh	1	full	1798005954592
+end	6	bin/fm-pr-follow.sh	0	full	1798005952657	1798005967674	15017	0	ok	unavailable	1
+begin	10	bin/fm-timing-lib.sh	0	full	1798005967677
+end	10	bin/fm-timing-lib.sh	0	full	1798005967677	1798005967788	111	0	ok	unavailable	1
+begin	11	bin/fm-x-dismiss.sh	0	full	1798005967789
+end	7	bin/fm-procevent-quota.sh	1	full	1798005954592	1798005970387	15795	0	ok	unavailable	1
+begin	8	bin/fm-review-diff.sh	1	full	1798005970389
+end	11	bin/fm-x-dismiss.sh	0	full	1798005967789	1798005973389	5600	0	ok	unavailable	1
+begin	16	tests/fm-arm-pretool-check.test.sh	0	full	1798005973391
+end	16	tests/fm-arm-pretool-check.test.sh	0	full	1798005973391	1798005974459	1068	0	ok	unavailable	1
+begin	17	tests/fm-backend-autodetect-smoke.test.sh	0	full	1798005974461
+end	17	tests/fm-backend-autodetect-smoke.test.sh	0	full	1798005974461	1798005974702	241	0	ok	unavailable	1
+begin	18	tests/fm-backend-herdr-stale-active-tab-e2e.test.sh	0	full	1798005974704
+end	18	tests/fm-backend-herdr-stale-active-tab-e2e.test.sh	0	full	1798005974704	1798005974825	121	0	ok	unavailable	1
+begin	19	tests/fm-backend-tmux-smoke.test.sh	0	full	1798005974827
+end	19	tests/fm-backend-tmux-smoke.test.sh	0	full	1798005974827	1798005975115	288	0	ok	unavailable	1
+begin	20	tests/fm-devin-harness.test.sh	0	full	1798005975117
+end	20	tests/fm-devin-harness.test.sh	0	full	1798005975117	1798005981019	5902	0	ok	unavailable	1
+begin	22	tests/fm-hc-lab.test.sh	0	full	1798005981023
+end	22	tests/fm-hc-lab.test.sh	0	full	1798005981023	1798005982007	984	0	ok	unavailable	1
+begin	25	tests/fm-kiro-harness.test.sh	0	full	1798005982010
+end	25	tests/fm-kiro-harness.test.sh	0	full	1798005982010	1798005983605	1595	0	ok	unavailable	1
+begin	26	tests/fm-lane-vitals.test.sh	0	full	1798005983608
+end	26	tests/fm-lane-vitals.test.sh	0	full	1798005983608	1798005984771	1163	0	ok	unavailable	1
+begin	27	tests/fm-launch-prompt-signals-live-e2e.test.sh	0	full	1798005984774
+end	8	bin/fm-review-diff.sh	1	full	1798005970389	1798005987268	16879	0	ok	unavailable	1
+begin	9	bin/fm-secondmate-parent-lib.sh	1	full	1798005987270
+end	9	bin/fm-secondmate-parent-lib.sh	1	full	1798005987270	1798005987392	122	0	ok	unavailable	1
+begin	12	bin/fm-x-poll.sh	1	full	1798005987394
+end	12	bin/fm-x-poll.sh	1	full	1798005987394	1798006007235	19841	0	ok	unavailable	1
+begin	13	bin/backends/tern.sh	1	full	1798006007239
+end	13	bin/backends/tern.sh	1	full	1798006007239	1798006011090	3851	0	ok	unavailable	1
+begin	14	tests/fixtures.sh	1	full	1798006011092
+end	14	tests/fixtures.sh	1	full	1798006011092	1798006011914	822	0	ok	unavailable	1
+begin	15	tests/fm-agy-primary-live-e2e.test.sh	1	full	1798006011916
+end	15	tests/fm-agy-primary-live-e2e.test.sh	1	full	1798006011916	1798006013037	1121	0	ok	unavailable	1
+begin	21	tests/fm-harness-precedence.test.sh	1	full	1798006013041
+end	21	tests/fm-harness-precedence.test.sh	1	full	1798006013041	1798006014535	1494	0	ok	unavailable	1
+begin	23	tests/fm-host-mirror-live-e2e.test.sh	1	full	1798006014537
+end	23	tests/fm-host-mirror-live-e2e.test.sh	1	full	1798006014537	1798006018364	3827	0	ok	unavailable	1
+begin	24	tests/fm-install-herdr.test.sh	1	full	1798006018371
+end	24	tests/fm-install-herdr.test.sh	1	full	1798006018371	1798006019304	933	0	ok	unavailable	1
+begin	28	tests/fm-lint-workflows.test.sh	1	full	1798006019307
+end	28	tests/fm-lint-workflows.test.sh	1	full	1798006019307	1798006020326	1019	0	ok	unavailable	1
+begin	31	tests/fm-pi-branch-live-e2e.test.sh	1	full	1798006020328
+end	31	tests/fm-pi-branch-live-e2e.test.sh	1	full	1798006020328	1798006021299	971	0	ok	unavailable	1
+begin	32	tests/fm-secondmate-liveness.test.sh	1	full	1798006021302
+end	32	tests/fm-secondmate-liveness.test.sh	1	full	1798006021302	1798006023198	1896	0	ok	unavailable	1
+begin	33	tests/fm-send-settle.test.sh	1	full	1798006023202
+end	33	tests/fm-send-settle.test.sh	1	full	1798006023202	1798006024705	1503	0	ok	unavailable	1
+begin	36	tests/fm-startup-growth-check.test.sh	1	full	1798006024707
+end	36	tests/fm-startup-growth-check.test.sh	1	full	1798006024707	1798006034366	9659	0	ok	unavailable	1
+begin	38	tests/fm-trace-context-spawn.test.sh	1	full	1798006034429
+end	38	tests/fm-trace-context-spawn.test.sh	1	full	1798006034429	1798006038315	3886	0	ok	unavailable	1
+end	27	tests/fm-launch-prompt-signals-live-e2e.test.sh	0	full	1798005984774	1798006333048	348274	0	ok	unavailable	1
+begin	29	tests/fm-live-lab.test.sh	0	full	1798006333062
+end	29	tests/fm-live-lab.test.sh	0	full	1798006333062	1798006335110	2048	0	ok	unavailable	1
+begin	30	tests/fm-nm-test-contract.test.sh	0	full	1798006335112
+end	30	tests/fm-nm-test-contract.test.sh	0	full	1798006335112	1798006336051	939	0	ok	unavailable	1
+begin	34	tests/fm-session-lock-ancestry.test.sh	0	full	1798006336065
+end	34	tests/fm-session-lock-ancestry.test.sh	0	full	1798006336065	1798006338683	2618	0	ok	unavailable	1
+begin	35	tests/fm-spawn-secondmate-pool.test.sh	0	full	1798006338690
+end	35	tests/fm-spawn-secondmate-pool.test.sh	0	full	1798006338690	1798006340661	1971	0	ok	unavailable	1
+begin	37	tests/fm-tool-update-check.test.sh	0	full	1798006340663
+end	37	tests/fm-tool-update-check.test.sh	0	full	1798006340663	1798006343108	2445	0	ok	unavailable	1
+begin	39	tests/fm-transition-lib.test.sh	0	full	1798006343110
+end	39	tests/fm-transition-lib.test.sh	0	full	1798006343110	1798006344023	913	0	ok	unavailable	1
+meta	roots_begun	39
+meta	roots_completed	39
+meta	roots_unfinished	0
+meta	result_exit	0

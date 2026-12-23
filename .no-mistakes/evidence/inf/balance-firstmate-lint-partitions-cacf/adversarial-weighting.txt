@@ -1,0 +1,10 @@
+== /bin/bash: 3 partitions over cycle/missing/absolute/dev-null/empty/bare-sibling fixture ==
+partition 1: bin/d.sh  rc=0
+partition 2: bin/a.sh bin/b.sh bin/c.sh bin/empty.sh bin/fm-lint.sh bin/backends/*.sh tests/*.sh  rc=0
+partition 3: bin/e.sh bin/f.sh  rc=0
+== bash: 3 partitions over cycle/missing/absolute/dev-null/empty/bare-sibling fixture ==
+partition 1: bin/d.sh  rc=0
+partition 2: bin/a.sh bin/b.sh bin/c.sh bin/empty.sh bin/fm-lint.sh bin/backends/*.sh tests/*.sh  rc=0
+partition 3: bin/e.sh bin/f.sh  rc=0
+== more partitions than roots (16) ==
+total listed=10 of 7 roots

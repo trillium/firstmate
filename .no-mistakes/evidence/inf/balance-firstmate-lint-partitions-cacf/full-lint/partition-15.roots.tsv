@@ -1,0 +1,95 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	15of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	1	bin/fm-arm-pretool-check.sh	0	full	1798006550476
+begin	3	bin/fm-classify-lib.sh	1	full	1798006550479
+end	1	bin/fm-arm-pretool-check.sh	0	full	1798006550476	1798006550701	225	0	ok	unavailable	1
+begin	2	bin/fm-brief-heading-lib.sh	0	full	1798006550711
+end	2	bin/fm-brief-heading-lib.sh	0	full	1798006550711	1798006550881	170	0	ok	unavailable	1
+begin	4	bin/fm-config-push.sh	0	full	1798006550887
+end	3	bin/fm-classify-lib.sh	1	full	1798006550479	1798006569137	18658	0	ok	unavailable	1
+begin	6	bin/fm-fleet-view.sh	1	full	1798006569139
+end	6	bin/fm-fleet-view.sh	1	full	1798006569139	1798006569277	138	0	ok	unavailable	1
+begin	9	bin/fm-procevent.sh	1	full	1798006569280
+end	4	bin/fm-config-push.sh	0	full	1798006550887	1798006573471	22584	0	ok	unavailable	1
+begin	5	bin/fm-fleet-ledger.sh	0	full	1798006573475
+end	5	bin/fm-fleet-ledger.sh	0	full	1798006573475	1798006602586	29111	0	ok	unavailable	1
+begin	7	bin/fm-install-herdr.sh	0	full	1798006602597
+end	7	bin/fm-install-herdr.sh	0	full	1798006602597	1798006603277	680	0	ok	unavailable	1
+begin	8	bin/fm-on.sh	0	full	1798006603347
+end	8	bin/fm-on.sh	0	full	1798006603347	1798006604137	790	0	ok	unavailable	1
+begin	12	bin/backends/tmux.sh	0	full	1798006604159
+end	9	bin/fm-procevent.sh	1	full	1798006569280	1798006605804	36524	0	ok	unavailable	1
+begin	10	bin/fm-quota-axi-lib.sh	1	full	1798006605808
+end	10	bin/fm-quota-axi-lib.sh	1	full	1798006605808	1798006605967	159	0	ok	unavailable	1
+begin	11	bin/fm-turnend-guard-agy.sh	1	full	1798006605974
+end	12	bin/backends/tmux.sh	0	full	1798006604159	1798006610941	6782	0	ok	unavailable	1
+begin	14	tests/fm-backend-herdr-prune-safety-e2e.test.sh	0	full	1798006610947
+end	14	tests/fm-backend-herdr-prune-safety-e2e.test.sh	0	full	1798006610947	1798006611176	229	0	ok	unavailable	1
+begin	15	tests/fm-backend-paseo.test.sh	0	full	1798006611185
+end	11	bin/fm-turnend-guard-agy.sh	1	full	1798006605974	1798006621791	15817	0	ok	unavailable	1
+begin	13	tests/fm-backend-hc.test.sh	1	full	1798006621797
+end	13	tests/fm-backend-hc.test.sh	1	full	1798006621797	1798006623549	1752	0	ok	unavailable	1
+begin	17	tests/fm-backlog-handoff.test.sh	1	full	1798006623552
+end	17	tests/fm-backlog-handoff.test.sh	1	full	1798006623552	1798006625740	2188	0	ok	unavailable	1
+begin	19	tests/fm-branch-supervision.test.sh	1	full	1798006625743
+end	19	tests/fm-branch-supervision.test.sh	1	full	1798006625743	1798006628042	2299	0	ok	unavailable	1
+begin	20	tests/fm-classify-decision-key.test.sh	1	full	1798006628046
+end	15	tests/fm-backend-paseo.test.sh	0	full	1798006611185	1798006634443	23258	0	ok	unavailable	1
+begin	16	tests/fm-backend-rex-smoke.test.sh	0	full	1798006634447
+end	16	tests/fm-backend-rex-smoke.test.sh	0	full	1798006634447	1798006634890	443	0	ok	unavailable	1
+begin	18	tests/fm-bootstrap.test.sh	0	full	1798006634892
+end	20	tests/fm-classify-decision-key.test.sh	1	full	1798006628046	1798006636701	8655	0	ok	unavailable	1
+begin	22	tests/fm-codex-continuity-live-e2e.test.sh	1	full	1798006636704
+end	18	tests/fm-bootstrap.test.sh	0	full	1798006634892	1798006637785	2893	0	ok	unavailable	1
+begin	21	tests/fm-codex-account-quota.test.sh	0	full	1798006637787
+end	22	tests/fm-codex-continuity-live-e2e.test.sh	1	full	1798006636704	1798006637811	1107	0	ok	unavailable	1
+begin	25	tests/fm-lavish-url.test.sh	1	full	1798006637813
+end	21	tests/fm-codex-account-quota.test.sh	0	full	1798006637787	1798006638586	799	0	ok	unavailable	1
+begin	23	tests/fm-fork-free-helpers.test.sh	0	full	1798006638589
+end	25	tests/fm-lavish-url.test.sh	1	full	1798006637813	1798006639163	1350	0	ok	unavailable	1
+begin	26	tests/fm-opencode-primary-live-e2e.test.sh	1	full	1798006639165
+end	23	tests/fm-fork-free-helpers.test.sh	0	full	1798006638589	1798006639747	1158	0	ok	unavailable	1
+begin	24	tests/fm-herdr-attached-viewer-live-e2e.test.sh	0	full	1798006639760
+end	26	tests/fm-opencode-primary-live-e2e.test.sh	1	full	1798006639165	1798006640761	1596	0	ok	unavailable	1
+begin	29	tests/fm-secondmate-restart.test.sh	1	full	1798006640763
+end	24	tests/fm-herdr-attached-viewer-live-e2e.test.sh	0	full	1798006639760	1798006640856	1096	0	ok	unavailable	1
+begin	27	tests/fm-remote-job-launchagent.test.sh	0	full	1798006640858
+end	29	tests/fm-secondmate-restart.test.sh	1	full	1798006640763	1798006642788	2025	0	ok	unavailable	1
+begin	30	tests/fm-send-remote-delivery.test.sh	1	full	1798006642793
+end	27	tests/fm-remote-job-launchagent.test.sh	0	full	1798006640858	1798006644674	3816	0	ok	unavailable	1
+begin	28	tests/fm-review-check.test.sh	0	full	1798006644677
+end	28	tests/fm-review-check.test.sh	0	full	1798006644677	1798006645706	1029	0	ok	unavailable	1
+begin	33	tests/fm-spawn-herdr-lease.test.sh	0	full	1798006645710
+end	30	tests/fm-send-remote-delivery.test.sh	1	full	1798006642793	1798006693902	51109	0	ok	unavailable	1
+begin	31	tests/fm-sessionstart-instruction-refresh-live-e2e.test.sh	1	full	1798006693910
+end	31	tests/fm-sessionstart-instruction-refresh-live-e2e.test.sh	1	full	1798006693910	1798006694817	907	0	ok	unavailable	1
+begin	32	tests/fm-spawn-compact-adviser-disable-remote.test.sh	1	full	1798006694847
+end	32	tests/fm-spawn-compact-adviser-disable-remote.test.sh	1	full	1798006694847	1798006695695	848	0	ok	unavailable	1
+begin	37	tests/fm-watch-triage-busy.test.sh	1	full	1798006695697
+end	33	tests/fm-spawn-herdr-lease.test.sh	0	full	1798006645710	1798006695917	50207	0	ok	unavailable	1
+begin	34	tests/fm-supervision-host.test.sh	0	full	1798006695920
+end	34	tests/fm-supervision-host.test.sh	0	full	1798006695920	1798006698614	2694	0	ok	unavailable	1
+begin	35	tests/fm-wake-daemon-lifecycle-e2e.test.sh	0	full	1798006698619
+end	37	tests/fm-watch-triage-busy.test.sh	1	full	1798006695697	1798006699136	3439	0	ok	unavailable	1
+begin	39	tests/lib.sh	1	full	1798006699409
+end	35	tests/fm-wake-daemon-lifecycle-e2e.test.sh	0	full	1798006698619	1798006699996	1377	0	ok	unavailable	1
+begin	36	tests/fm-wake-drain-outcome-backstop.test.sh	0	full	1798006700000
+end	39	tests/lib.sh	1	full	1798006699409	1798006700247	838	0	ok	unavailable	1
+end	36	tests/fm-wake-drain-outcome-backstop.test.sh	0	full	1798006700000	1798006701532	1532	0	ok	unavailable	1
+begin	38	tests/fm-watch-wedge-cap-unconfigured-parity.test.sh	0	full	1798006701535
+end	38	tests/fm-watch-wedge-cap-unconfigured-parity.test.sh	0	full	1798006701535	1798006703326	1791	0	ok	unavailable	1
+meta	roots_begun	39
+meta	roots_completed	39
+meta	roots_unfinished	0
+meta	result_exit	0

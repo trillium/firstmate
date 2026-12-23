@@ -1,0 +1,95 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	10of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	2	bin/fm-account-quota-lib.sh	0	full	1798006517544
+begin	1	bin/fm-abacusai-lib.sh	1	full	1798006517545
+end	1	bin/fm-abacusai-lib.sh	1	full	1798006517545	1798006517824	279	0	ok	unavailable	1
+begin	9	bin/fm-install-hc.sh	1	full	1798006517826
+end	9	bin/fm-install-hc.sh	1	full	1798006517826	1798006517959	133	0	ok	unavailable	1
+begin	10	bin/fm-lab-home.sh	1	full	1798006517969
+end	2	bin/fm-account-quota-lib.sh	0	full	1798006517544	1798006518124	580	0	ok	unavailable	1
+begin	3	bin/fm-bootstrap.sh	0	full	1798006518127
+end	10	bin/fm-lab-home.sh	1	full	1798006517969	1798006518219	250	0	ok	unavailable	1
+begin	11	bin/fm-lock.sh	1	full	1798006518223
+end	11	bin/fm-lock.sh	1	full	1798006518223	1798006535153	16930	0	ok	unavailable	1
+begin	12	bin/fm-mail-check.sh	1	full	1798006535156
+end	12	bin/fm-mail-check.sh	1	full	1798006535156	1798006537841	2685	0	ok	unavailable	1
+begin	13	bin/fm-record-hygiene-lib.sh	1	full	1798006537844
+end	13	bin/fm-record-hygiene-lib.sh	1	full	1798006537844	1798006554800	16956	0	ok	unavailable	1
+begin	14	bin/fm-remote-secondmate-control.sh	1	full	1798006554813
+end	14	bin/fm-remote-secondmate-control.sh	1	full	1798006554813	1798006634187	79374	0	ok	unavailable	1
+begin	15	bin/fm-role-lib.sh	1	full	1798006634192
+end	15	bin/fm-role-lib.sh	1	full	1798006634192	1798006634549	357	0	ok	unavailable	1
+begin	16	bin/fm-tasks-axi.sh	1	full	1798006634551
+end	16	bin/fm-tasks-axi.sh	1	full	1798006634551	1798006638493	3942	0	ok	unavailable	1
+begin	21	tests/fm-backend-t3code.test.sh	1	full	1798006638497
+end	21	tests/fm-backend-t3code.test.sh	1	full	1798006638497	1798006643309	4812	0	ok	unavailable	1
+begin	24	tests/fm-fleet-sync.test.sh	1	full	1798006643317
+end	24	tests/fm-fleet-sync.test.sh	1	full	1798006643317	1798006644805	1488	0	ok	unavailable	1
+begin	25	tests/fm-git-strip-ai-trailers.test.sh	1	full	1798006644808
+end	25	tests/fm-git-strip-ai-trailers.test.sh	1	full	1798006644808	1798006646203	1395	0	ok	unavailable	1
+begin	26	tests/fm-herdr-session-cleanup-e2e.test.sh	1	full	1798006646205
+end	26	tests/fm-herdr-session-cleanup-e2e.test.sh	1	full	1798006646205	1798006646836	631	0	ok	unavailable	1
+begin	27	tests/fm-hermes-profile-safety-live-e2e.test.sh	1	full	1798006646852
+end	27	tests/fm-hermes-profile-safety-live-e2e.test.sh	1	full	1798006646852	1798006648013	1161	0	ok	unavailable	1
+begin	29	tests/fm-pending-reply.test.sh	1	full	1798006648015
+end	3	bin/fm-bootstrap.sh	0	full	1798006518127	1798006680986	162859	0	ok	unavailable	1
+begin	4	bin/fm-check-register.sh	0	full	1798006680993
+end	4	bin/fm-check-register.sh	0	full	1798006680993	1798006683219	2226	0	ok	unavailable	1
+begin	5	bin/fm-composer-lib.sh	0	full	1798006683222
+end	5	bin/fm-composer-lib.sh	0	full	1798006683222	1798006684950	1728	0	ok	unavailable	1
+begin	6	bin/fm-doc-audience-check.sh	0	full	1798006684953
+end	6	bin/fm-doc-audience-check.sh	0	full	1798006684953	1798006685084	131	0	ok	unavailable	1
+begin	7	bin/fm-exclude-tools-lib.sh	0	full	1798006685086
+end	7	bin/fm-exclude-tools-lib.sh	0	full	1798006685086	1798006685232	146	0	ok	unavailable	1
+begin	8	bin/fm-gemini-lib.sh	0	full	1798006685236
+end	8	bin/fm-gemini-lib.sh	0	full	1798006685236	1798006685555	319	0	ok	unavailable	1
+begin	17	bin/fm-tmux-lib.sh	0	full	1798006685558
+end	17	bin/fm-tmux-lib.sh	0	full	1798006685558	1798006688405	2847	0	ok	unavailable	1
+begin	18	bin/fm-turnend-guard.sh	0	full	1798006688412
+end	18	bin/fm-turnend-guard.sh	0	full	1798006688412	1798006702373	13961	0	ok	unavailable	1
+begin	19	bin/fm-usage-warner.sh	0	full	1798006702379
+end	19	bin/fm-usage-warner.sh	0	full	1798006702379	1798006720163	17784	0	ok	unavailable	1
+begin	20	tests/fm-agy-primary.test.sh	0	full	1798006720166
+end	20	tests/fm-agy-primary.test.sh	0	full	1798006720166	1798006721630	1464	0	ok	unavailable	1
+begin	22	tests/fm-claude-stop-autoarm-live-e2e.test.sh	0	full	1798006721632
+end	22	tests/fm-claude-stop-autoarm-live-e2e.test.sh	0	full	1798006721632	1798006722533	901	0	ok	unavailable	1
+begin	23	tests/fm-commandcode-harness.test.sh	0	full	1798006722535
+end	23	tests/fm-commandcode-harness.test.sh	0	full	1798006722535	1798006728736	6201	0	ok	unavailable	1
+begin	28	tests/fm-live-gate.test.sh	0	full	1798006728739
+end	28	tests/fm-live-gate.test.sh	0	full	1798006728739	1798006730244	1505	0	ok	unavailable	1
+begin	30	tests/fm-pi-watch-extension.test.sh	0	full	1798006730247
+end	30	tests/fm-pi-watch-extension.test.sh	0	full	1798006730247	1798006733334	3087	0	ok	unavailable	1
+begin	32	tests/fm-primary-boot.test.sh	0	full	1798006733347
+end	32	tests/fm-primary-boot.test.sh	0	full	1798006733347	1798006734341	994	0	ok	unavailable	1
+begin	34	tests/fm-remote-entrypoint.test.sh	0	full	1798006734345
+end	34	tests/fm-remote-entrypoint.test.sh	0	full	1798006734345	1798006735209	864	0	ok	unavailable	1
+begin	35	tests/fm-secondmate-busy-contract-live-e2e.test.sh	0	full	1798006735211
+end	35	tests/fm-secondmate-busy-contract-live-e2e.test.sh	0	full	1798006735211	1798006737256	2045	0	ok	unavailable	1
+begin	38	tests/fm-spawn-manual-pr-text.test.sh	0	full	1798006737258
+end	38	tests/fm-spawn-manual-pr-text.test.sh	0	full	1798006737258	1798006738231	973	0	ok	unavailable	1
+end	29	tests/fm-pending-reply.test.sh	1	full	1798006648015	1798006978578	330563	0	ok	unavailable	1
+begin	31	tests/fm-pr-state.test.sh	1	full	1798006978581
+end	31	tests/fm-pr-state.test.sh	1	full	1798006978581	1798006979419	838	0	ok	unavailable	1
+begin	33	tests/fm-primary-hook-scope.test.sh	1	full	1798006979420
+end	33	tests/fm-primary-hook-scope.test.sh	1	full	1798006979420	1798006980251	831	0	ok	unavailable	1
+begin	36	tests/fm-secondmate-harness.test.sh	1	full	1798006980252
+end	36	tests/fm-secondmate-harness.test.sh	1	full	1798006980252	1798006983077	2825	0	ok	unavailable	1
+begin	37	tests/fm-spawn-batch.test.sh	1	full	1798006983080
+end	37	tests/fm-spawn-batch.test.sh	1	full	1798006983080	1798006983865	785	0	ok	unavailable	1
+begin	39	tests/fm-watch-recovery-loop.test.sh	1	full	1798006983867
+end	39	tests/fm-watch-recovery-loop.test.sh	1	full	1798006983867	1798006984979	1112	0	ok	unavailable	1
+meta	roots_begun	39
+meta	roots_completed	39
+meta	roots_unfinished	0
+meta	result_exit	0

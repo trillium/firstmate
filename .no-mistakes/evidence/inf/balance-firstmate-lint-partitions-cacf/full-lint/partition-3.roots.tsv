@@ -1,0 +1,99 @@
+format	fm-lint-roots-v1
+meta	shellcheck_version	0.11.0
+meta	platform	Darwin arm64
+meta	image_os	unknown
+meta	image_version	unknown
+meta	mode	full
+meta	partition	3of16
+meta	jobs	2
+meta	bounds_enforced	0
+meta	root_deadline_seconds	unbounded
+meta	root_kill_grace_seconds	unbounded
+meta	root_memory_limit_kib	unbounded
+meta	timing_mechanism	none
+begin	1	bin/fm-agy-process-lib.sh	0	full	1798005922795
+begin	3	bin/fm-codex-stop-park.sh	1	full	1798005922864
+end	1	bin/fm-agy-process-lib.sh	0	full	1798005922795	1798005923327	532	0	ok	unavailable	1
+begin	2	bin/fm-bearings-snapshot.sh	0	full	1798005923333
+end	2	bin/fm-bearings-snapshot.sh	0	full	1798005923333	1798005925129	1796	0	ok	unavailable	1
+begin	10	bin/fm-pending-reply-lib.sh	0	full	1798005925232
+end	3	bin/fm-codex-stop-park.sh	1	full	1798005922864	1798005954510	31646	0	ok	unavailable	1
+begin	4	bin/fm-cortex-plugin.sh	1	full	1798005954513
+end	4	bin/fm-cortex-plugin.sh	1	full	1798005954513	1798005954666	153	0	ok	unavailable	1
+begin	5	bin/fm-dod-lib.sh	1	full	1798005954668
+end	5	bin/fm-dod-lib.sh	1	full	1798005954668	1798005966134	11466	0	ok	unavailable	1
+begin	6	bin/fm-ensure-agents-md.sh	1	full	1798005966136
+end	6	bin/fm-ensure-agents-md.sh	1	full	1798005966136	1798005966258	122	0	ok	unavailable	1
+begin	7	bin/fm-hold-reason-lib.sh	1	full	1798005966260
+end	7	bin/fm-hold-reason-lib.sh	1	full	1798005966260	1798005966310	50	0	ok	unavailable	1
+begin	8	bin/fm-lane-vitals-lib.sh	1	full	1798005966312
+end	8	bin/fm-lane-vitals-lib.sh	1	full	1798005966312	1798005966600	288	0	ok	unavailable	1
+begin	9	bin/fm-live-lab.sh	1	full	1798005966604
+end	9	bin/fm-live-lab.sh	1	full	1798005966604	1798005967355	751	0	ok	unavailable	1
+begin	14	bin/fm-public-followup-collect.sh	1	full	1798005967358
+end	10	bin/fm-pending-reply-lib.sh	0	full	1798005925232	1798005971761	46529	0	ok	unavailable	1
+begin	11	bin/fm-pr-reviewers.sh	0	full	1798005971763
+end	11	bin/fm-pr-reviewers.sh	0	full	1798005971763	1798005974036	2273	0	ok	unavailable	1
+begin	12	bin/fm-primary-scope-lib.sh	0	full	1798005974039
+end	12	bin/fm-primary-scope-lib.sh	0	full	1798005974039	1798005974163	124	0	ok	unavailable	1
+begin	13	bin/fm-project-origin-lib.sh	0	full	1798005974165
+end	13	bin/fm-project-origin-lib.sh	0	full	1798005974165	1798005974290	125	0	ok	unavailable	1
+begin	16	bin/fm-remote-home-provision.sh	0	full	1798005974292
+end	16	bin/fm-remote-home-provision.sh	0	full	1798005974292	1798005988050	13758	0	ok	unavailable	1
+begin	19	bin/fm-tool-update-check.sh	0	full	1798005988054
+end	14	bin/fm-public-followup-collect.sh	1	full	1798005967358	1798005990112	22754	0	ok	unavailable	1
+begin	15	bin/fm-remote-doctor.sh	1	full	1798005990114
+end	19	bin/fm-tool-update-check.sh	0	full	1798005988054	1798005991244	3190	0	ok	unavailable	1
+begin	20	bin/fm-x-lib.sh	0	full	1798005991246
+end	15	bin/fm-remote-doctor.sh	1	full	1798005990114	1798005994466	4352	0	ok	unavailable	1
+begin	17	bin/fm-secondmate-restart.sh	1	full	1798005994468
+end	20	bin/fm-x-lib.sh	0	full	1798005991246	1798005995381	4135	0	ok	unavailable	1
+begin	21	tests/captain-hold-helpers.sh	0	full	1798005995383
+end	21	tests/captain-hold-helpers.sh	0	full	1798005995383	1798005995541	158	0	ok	unavailable	1
+begin	22	tests/fm-backend-herdr-focus-flash-e2e.test.sh	0	full	1798005995543
+end	22	tests/fm-backend-herdr-focus-flash-e2e.test.sh	0	full	1798005995543	1798005995830	287	0	ok	unavailable	1
+begin	24	tests/fm-backlog-read-bound.test.sh	0	full	1798005995832
+end	24	tests/fm-backlog-read-bound.test.sh	0	full	1798005995832	1798005996722	890	0	ok	unavailable	1
+begin	25	tests/fm-bearings-board.test.sh	0	full	1798005996724
+end	25	tests/fm-bearings-board.test.sh	0	full	1798005996724	1798005998528	1804	0	ok	unavailable	1
+begin	31	tests/fm-mail-check.test.sh	0	full	1798005998533
+end	31	tests/fm-mail-check.test.sh	0	full	1798005998533	1798005999877	1344	0	ok	unavailable	1
+begin	33	tests/fm-polytoken-signals-live-e2e.test.sh	0	full	1798005999879
+end	33	tests/fm-polytoken-signals-live-e2e.test.sh	0	full	1798005999879	1798006005584	5705	0	ok	unavailable	1
+begin	35	tests/fm-pr-reviewers.test.sh	0	full	1798006005586
+end	35	tests/fm-pr-reviewers.test.sh	0	full	1798006005586	1798006006331	745	0	ok	unavailable	1
+begin	37	tests/fm-secondmate-reconcile.test.sh	0	full	1798006006333
+end	37	tests/fm-secondmate-reconcile.test.sh	0	full	1798006006333	1798006007912	1579	0	ok	unavailable	1
+begin	38	tests/fm-session-lock-windows-consumers.test.sh	0	full	1798006007914
+end	38	tests/fm-session-lock-windows-consumers.test.sh	0	full	1798006007914	1798006008781	867	0	ok	unavailable	1
+begin	40	tests/fm-test-run.test.sh	0	full	1798006008783
+end	40	tests/fm-test-run.test.sh	0	full	1798006008783	1798006011299	2516	0	ok	unavailable	1
+begin	41	tests/fm-watch-open-decisions.test.sh	0	full	1798006011301
+end	17	bin/fm-secondmate-restart.sh	1	full	1798005994468	1798006027842	33374	0	ok	unavailable	1
+begin	18	bin/fm-supervision-instructions.sh	1	full	1798006027853
+end	18	bin/fm-supervision-instructions.sh	1	full	1798006027853	1798006029308	1455	0	ok	unavailable	1
+begin	23	tests/fm-backend-tern.test.sh	1	full	1798006029326
+end	23	tests/fm-backend-tern.test.sh	1	full	1798006029326	1798006058024	28698	0	ok	unavailable	1
+begin	26	tests/fm-busy-state.test.sh	1	full	1798006058026
+end	26	tests/fm-busy-state.test.sh	1	full	1798006058026	1798006061022	2996	0	ok	unavailable	1
+begin	27	tests/fm-check-unregister.test.sh	1	full	1798006061032
+end	27	tests/fm-check-unregister.test.sh	1	full	1798006061032	1798006062388	1356	0	ok	unavailable	1
+begin	28	tests/fm-control.test.sh	1	full	1798006062392
+end	28	tests/fm-control.test.sh	1	full	1798006062392	1798006081930	19538	0	ok	unavailable	1
+begin	29	tests/fm-grok-stop-live-e2e.test.sh	1	full	1798006081933
+end	29	tests/fm-grok-stop-live-e2e.test.sh	1	full	1798006081933	1798006083004	1071	0	ok	unavailable	1
+begin	30	tests/fm-herdr-projected-cd-live-e2e.test.sh	1	full	1798006083006
+end	30	tests/fm-herdr-projected-cd-live-e2e.test.sh	1	full	1798006083006	1798006084107	1101	0	ok	unavailable	1
+begin	32	tests/fm-muse-signals-live-e2e.test.sh	1	full	1798006084114
+end	32	tests/fm-muse-signals-live-e2e.test.sh	1	full	1798006084114	1798006090156	6042	0	ok	unavailable	1
+begin	34	tests/fm-pr-follow.test.sh	1	full	1798006090160
+end	34	tests/fm-pr-follow.test.sh	1	full	1798006090160	1798006091519	1359	0	ok	unavailable	1
+begin	36	tests/fm-record-export.test.sh	1	full	1798006091521
+end	36	tests/fm-record-export.test.sh	1	full	1798006091521	1798006093145	1624	0	ok	unavailable	1
+begin	39	tests/fm-tangle-guard.test.sh	1	full	1798006093147
+end	39	tests/fm-tangle-guard.test.sh	1	full	1798006093147	1798006094131	984	0	ok	unavailable	1
+end	41	tests/fm-watch-open-decisions.test.sh	0	full	1798006011301	1798006143660	132359	0	ok	unavailable	1
+meta	roots_begun	41
+meta	roots_completed	41
+meta	roots_unfinished	0
+meta	result_exit	0

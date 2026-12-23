@@ -1,0 +1,2 @@
+partition 7 remainder rc=0
+partition 2 remainder rc=143
