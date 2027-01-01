@@ -50,7 +50,12 @@
 # observation's lane names also disclose a lane absent from the next head.
 # Reviews keep only id, state, submitted_at, commit_id and user.login, so a
 # long review history cannot push a task's file past the 1 MiB cap above which
-# a read refuses it as an unreadable record.
+# a read refuses it as an unreadable record. A final contribution (below) keeps
+# no check lanes, since no later head is ever compared with them: one with the
+# hundred lanes of a large CI would otherwise hold over 10 KiB for good.
+# A file already past the cap is rewritten that way by the next poll, so its
+# records are read again; one still past it afterwards, or past 16 MiB, stays
+# unreadable.
 # A verdict records the EXACT judged head, source URL, actor and summary. The
 # actor is exactly one of captain, fleet, maintainer or nobody; any other value
 # is refused. A comment's arrival time never supplies its judged head. Record a
@@ -289,6 +294,7 @@ review_bots() { # config/contribution-review-bots -> JSON array of logins
 [ "$BUDGET_CAP" -ge 1 ] || BUDGET_CAP=1
 [ "$BUDGET" -le "$BUDGET_CAP" ] || BUDGET=$BUDGET_CAP
 OBSERVATION_RESERVE=$((BUDGET < 15 ? BUDGET : 15))
+RECORD_CAP=1048576
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/fm-contributions.XXXXXX")
 LOCK_HELD=0
 cleanup() {
@@ -316,7 +322,7 @@ read_saved() {
     [ -e "$file" ] || [ -L "$file" ] || continue
     fm_dirname_to dir "$file"
     fm_basename_to task "$dir"
-    if [ -L "$file" ] || [ -L "$dir" ] || [ ! -f "$file" ] || [ "$(wc -c < "$file")" -gt 1048576 ]; then
+    if [ -L "$file" ] || [ -L "$dir" ] || [ ! -f "$file" ] || [ "$(wc -c < "$file")" -gt "$RECORD_CAP" ]; then
       ERRORS=$((ERRORS + 1))
       rejected+=("$task")
       continue
@@ -398,13 +404,31 @@ write_record() { # task record-json-file
   # Preserve other contributions owned by this same task.
   if [ -f "$file" ]; then
     jq_lib -ne --arg task "$task" --slurpfile record "$file" '$record[0] | valid_record and .task == $task' >/dev/null || fail 'invalid stored contribution record'
-    jq --slurpfile row "$2" '.records = ([.records[] | select(.url != $row[0].url)] + $row)' "$file" > "$staged"
+    jq -c --slurpfile row "$2" '.records = ([.records[] | select(.url != $row[0].url)] + $row)' "$file" > "$staged"
   else
-    jq -n --arg task "$task" --slurpfile row "$2" '{schema:"fm-contributions.v1",task:$task,records:$row}' > "$staged"
+    jq -cn --arg task "$task" --slurpfile row "$2" '{schema:"fm-contributions.v1",task:$task,records:$row}' > "$staged"
   fi
   chmod 600 "$staged"
   fm_pr_regular_destination_on_device_or_absent "$file" "$device" || fail 'contribution destination changed'
   mv -f -- "$staged" "$file"
+}
+
+shrink_oversized() { # rewrite the files read_saved refused for their size alone; 0 when one was
+  local task file size shrunk="$TMP/shrunk.json" staged changed=1
+  while IFS= read -r task; do
+    file="$DATA/$task/contributions.json"
+    [ -f "$file" ] && [ ! -L "$file" ] && [ ! -L "$DATA/$task" ] || continue
+    size=$(wc -c < "$file")
+    [ "$size" -gt "$RECORD_CAP" ] && [ "$size" -le $((RECORD_CAP * 16)) ] || continue
+    jq_lib -ce --arg task "$task" 'select(valid_record and .task == $task)
+      | .records |= map(settled_record)' < "$file" > "$shrunk" 2>/dev/null || continue
+    [ "$(wc -c < "$shrunk")" -le "$RECORD_CAP" ] || continue
+    staged=$(umask 077; mktemp "$DATA/$task/.contributions.XXXXXX")
+    cat "$shrunk" > "$staged"
+    mv -f -- "$staged" "$file"
+    changed=0
+  done < <(jq -r '.[]' "$TMP/rejected.json")
+  return "$changed"
 }
 
 forge_http_status() { # stderr-file
@@ -849,6 +873,7 @@ poll() {
   acquire
   get_input
   read_saved
+  [ "$ERRORS" -eq 0 ] || ! shrink_oversized || read_saved
   [ "$ERRORS" -eq 0 ] || printf 'contributions: %s unreadable durable record(s)\n' "$ERRORS"
   clear_unsupported_errors
   discover_authored_prs
@@ -995,7 +1020,8 @@ poll() {
                              acked:(if ($old_un != null and $old_un.source == $ext.source
                                         and ($pr_due_events | length) == 0)
                                     then ($old_un.acked // null) else null end)}
-            else del(.unanswered) end' > "$TMP/row.json"
+            else del(.unanswered) end
+          | settled_record' > "$TMP/row.json"
       else
         error="forge observation unavailable: $why"
         jq --arg now "$NOW" --arg error "$error" '.checked_at=$now | .error=$error' "$old" > "$TMP/row.json"

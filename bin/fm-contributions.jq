@@ -42,6 +42,11 @@ def valid_record:
         and (.mergeable | IN("mergeable","conflicting","unknown")) and (.can_merge | type == "boolean")
         and (.review_decision | IN("","APPROVED","CHANGES_REQUESTED","REVIEW_REQUIRED"))
         else (.ready | type == "boolean") end))))) catch false;
+# Lanes are kept to disclose one that a later head drops, and a merged or closed
+# contribution is never read again.
+def settled_record:
+  if .error == null and (.observation.state? | IN("merged","closed"))
+  then .observation += {checks:[],absent_checks:[]} else . end;
 def duration_text($seconds):
   if $seconds < 3600 then "\($seconds / 60 | floor)m" else "\($seconds / 3600 | floor)h" end;
 # Unanswered pull-request threads of one observation, keyed by event kind and id
